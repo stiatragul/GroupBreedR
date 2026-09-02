@@ -1,0 +1,31 @@
+Package: cbpAllocateR
+Title: Simulated Annealing Group Allocation for Ex Situ Captive Breeding Programs
+Version: 0.0.0.9000
+Authors@R: c(
+    person("Sarin", "Tiatragul", role = c("aut", "cre"), email = "sarin.tiatragul@anu.edu.au", comment = "")
+  )
+Description: Partitions genotyped captive-breeding candidates into discrete
+    multi-male/multi-female housing groups (tanks, enclosures, or
+    institutions) that jointly satisfy facility capacity, sex-ratio, and
+    density constraints while minimizing intra-group genomic relatedness.
+    Implemented as a metaheuristic (simulated annealing) alternative to
+    threshold-filtering tools such as SWINGER, designed to scale to
+    populations and constraint sets where threshold filtering fails to
+    converge. Accepts a plain genomic relationship matrix as input (e.g.
+    from dartR.captive::gl.grm()) so it has no hard dependency on dartR or
+    genlight objects.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Depends:
+    R (>= 4.1)
+Imports:
+    stats,
+    utils
+Suggests:
+    testthat (>= 3.0.0),
+    dartR.captive
+Config/testthat/edition: 3
+URL: https://github.com/keoghlab/cbp-optimiser
+BugReports: https://github.com/keoghlab/cbp-optimiser/issues
+Config/roxygen2/version: 8.0.0
