@@ -146,6 +146,22 @@ test_that("allocate_groups_multistart returns the best of n_restarts runs", {
   expect_equal(result$energy, min(result$all_energies))
 })
 
+test_that("allocate_groups_multistart gives identical results serial vs. parallel", {
+  sim <- simulate_candidates(n = 16, n_groups = 4, seed = 14)
+  args <- list(
+    grm = sim$grm, sex = sim$sex,
+    n_groups = 4, target_n = 4, target_male = 2, target_female = 2,
+    n_iter = 500, n_restarts = 4
+  )
+
+  serial <- do.call(allocate_groups_multistart, c(args, list(n_cores = 1)))
+  parallel_run <- do.call(allocate_groups_multistart, c(args, list(n_cores = 4)))
+
+  expect_identical(serial$all_energies, parallel_run$all_energies)
+  expect_identical(serial$assignment, parallel_run$assignment)
+  expect_identical(serial$energy, parallel_run$energy)
+})
+
 test_that("initial_assignment warm-starts the search and is validated", {
   set.seed(3)
   sim <- simulate_candidates(n = 16, n_groups = 4)

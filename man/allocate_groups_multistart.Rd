@@ -13,7 +13,8 @@ allocate_groups_multistart(
   target_female,
   ...,
   n_restarts = 5,
-  seeds = NULL
+  seeds = NULL,
+  n_cores = 1
 )
 }
 \arguments{
@@ -41,6 +42,16 @@ Same scalar-or-per-group-vector rules as \code{target_n}.}
 
 \item{seeds}{Optional integer vector of length \code{n_restarts}. Defaults to
 \code{seq_len(n_restarts)} for reproducibility without having to specify seeds.}
+
+\item{n_cores}{Number of restarts to run concurrently (default \code{1}, i.e.
+serial -- unchanged from prior behaviour). Each restart is a fully
+independent search seeded from \code{seeds[i]} (see \code{\link[=allocate_groups]{allocate_groups()}}'s own
+\code{if (!is.null(seed)) set.seed(seed)}), so restarts share no RNG state and
+running them across processes changes nothing about the result -- only
+the wall-clock time. Implemented via \code{parallel::mclapply()} (forking,
+base R, no extra dependency), so it has no effect on Windows, where
+\code{mclapply()} silently falls back to serial execution. Capped internally
+at \code{n_restarts} -- more cores than restarts buys nothing.}
 }
 \value{
 The single best result from \code{\link[=allocate_groups]{allocate_groups()}} (lowest \code{energy}),
@@ -63,4 +74,12 @@ result <- allocate_groups_multistart(
   n_iter = 500, n_restarts = 3
 )
 result$all_energies
+
+# Same result, restarts spread across up to 3 processes:
+result_parallel <- allocate_groups_multistart(
+  grm = sim$grm, sex = sim$sex,
+  n_groups = 4, target_n = 5, target_male = 2, target_female = 3,
+  n_iter = 500, n_restarts = 3, n_cores = 3
+)
+identical(result$all_energies, result_parallel$all_energies)
 }

@@ -120,7 +120,7 @@ allocate_groups <- function(grm,
                              transfer_cost = NULL,
                              skew = NULL,
                              relatedness_pairs = c("cross_sex", "all"),
-                             cohesion_sex = c("M", "F"),
+                             cohesion_sex = "M",
                              weights = list(),
                              allow_unallocated = FALSE,
                              must_allocate = NULL,
@@ -130,7 +130,7 @@ allocate_groups <- function(grm,
                              seed = NULL) {
   validate_grm(grm)
   relatedness_pairs <- match.arg(relatedness_pairs)
-  cohesion_sex <- match.arg(cohesion_sex)
+  cohesion_sex <- match.arg(cohesion_sex, c("M", "F"), several.ok = TRUE)
   ids <- rownames(grm)
   sex <- sex[ids]
   if (any(!sex %in% c("M", "F"))) {
@@ -254,6 +254,15 @@ allocate_groups <- function(grm,
 #' @return The single best result from [allocate_groups()] (lowest `energy`),
 #'   with an added `$all_energies` element (numeric vector, one per restart)
 #'   for inspecting how much restarts varied.
+#' @param n_cores Number of restarts to run concurrently (default `1`, i.e.
+#'   serial -- unchanged from prior behaviour). Each restart is a fully
+#'   independent search seeded from `seeds[i]` (see [allocate_groups()]'s own
+#'   `if (!is.null(seed)) set.seed(seed)`), so restarts share no RNG state and
+#'   running them across processes changes nothing about the result -- only
+#'   the wall-clock time. Implemented via `parallel::mclapply()` (forking,
+#'   base R, no extra dependency), so it has no effect on Windows, where
+#'   `mclapply()` silently falls back to serial execution. Capped internally
+#'   at `n_restarts` -- more cores than restarts buys nothing.
 #' @export
 #' @examples
 #' set.seed(1)
@@ -264,18 +273,32 @@ allocate_groups <- function(grm,
 #'   n_iter = 500, n_restarts = 3
 #' )
 #' result$all_energies
+#'
+#' # Same result, restarts spread across up to 3 processes:
+#' result_parallel <- allocate_groups_multistart(
+#'   grm = sim$grm, sex = sim$sex,
+#'   n_groups = 4, target_n = 5, target_male = 2, target_female = 3,
+#'   n_iter = 500, n_restarts = 3, n_cores = 3
+#' )
+#' identical(result$all_energies, result_parallel$all_energies)
 allocate_groups_multistart <- function(grm, sex, n_groups, target_n, target_male, target_female,
-                                        ..., n_restarts = 5, seeds = NULL) {
+                                        ..., n_restarts = 5, seeds = NULL, n_cores = 1) {
   if (is.null(seeds)) seeds <- seq_len(n_restarts)
   stopifnot(length(seeds) == n_restarts)
 
-  runs <- lapply(seeds, function(s) {
+  run_one <- function(s) {
     allocate_groups(
       grm = grm, sex = sex, n_groups = n_groups,
       target_n = target_n, target_male = target_male, target_female = target_female,
       ..., seed = s
     )
-  })
+  }
+
+  runs <- if (n_cores > 1) {
+    parallel::mclapply(seeds, run_one, mc.cores = min(n_cores, n_restarts))
+  } else {
+    lapply(seeds, run_one)
+  }
 
   energies <- vapply(runs, function(r) r$energy, numeric(1))
   best <- runs[[which.min(energies)]]
