@@ -58,10 +58,19 @@
 #'   same-sex pairs don't produce offspring and so don't carry inbreeding
 #'   risk. `"all"` counts every pair regardless of sex, for reuse of this
 #'   function outside a breeding-group context.
-#' @param cohesion_sex Which sex the `w_cohesion` term applies to. `"M"`
-#'   (default) is the meaningful case for a rotation scheme, because males
-#'   hold nest sites and it is the *sire* family that a tank carries across
-#'   years. `"F"` is accepted for symmetry.
+#' @param cohesion_sex Which sex or sexes the `w_cohesion` term rewards
+#'   kin-clustering in. `"M"` (default) is the meaningful case for a rotation
+#'   scheme, because males hold nest sites and it is the *sire* family that a
+#'   tank carries across years. `"F"` clusters the female side instead (e.g.
+#'   where maternity within a group cannot be resolved). Pass `c("M", "F")`
+#'   to reward **both at once**: the term then adds each group's mean
+#'   male-male *and* mean female-female relatedness, pushing the search
+#'   toward tanks that are an internally-related male unit plus an
+#'   internally-related female unit — while `w_relatedness` still drives the
+#'   two units to be minimally related *to each other*, so a manager can
+#'   treat them as swappable single-sex units for rotation. A single
+#'   `w_cohesion` scalar weights the two sides equally; a per-sex weight is
+#'   not yet available.
 #' @param weights Named list of weighting scalars: `w_relatedness`,
 #'   `w_sex_ratio`, `w_density`, `w_transfer`, `w_cohesion`. Unset names fall
 #'   back to [default_weights()].
@@ -112,12 +121,12 @@ energy_function <- function(assignment,
                              transfer_cost = NULL,
                              skew = NULL,
                              relatedness_pairs = c("cross_sex", "all"),
-                             cohesion_sex = c("M", "F"),
+                             cohesion_sex = "M",
                              weights = list(),
                              validate = TRUE) {
   if (validate) validate_grm(grm)
   relatedness_pairs <- match.arg(relatedness_pairs)
-  cohesion_sex <- match.arg(cohesion_sex)
+  cohesion_sex <- match.arg(cohesion_sex, c("M", "F"), several.ok = TRUE)
   ids <- rownames(grm)
   assignment <- assignment[ids]
   sex <- sex[ids]
@@ -293,17 +302,28 @@ mean_group_relatedness <- function(members, grm, sex, skew = NULL, relatedness_p
 #' rather than erroring — the same convention
 #' [mean_group_relatedness()] uses for a group with no cross-sex pairs.
 #'
+#' `cohesion_sex` may be a length-2 vector `c("M", "F")`, in which case the
+#' return value is the **sum** of the group's mean male-male and mean
+#' female-female relatedness — the two-sided cohesion reward (an
+#' internally-related male unit plus an internally-related female unit). The
+#' two sexes' pair sets are disjoint, and disjoint from the male-female
+#' pairs that [mean_group_relatedness()] scores, so the terms do not
+#' double-count.
+#'
 #' @param members Character vector of individual IDs in the group.
 #' @param grm Symmetric relatedness matrix.
 #' @param sex Named sex vector aligned to `grm`.
-#' @param cohesion_sex `"M"` or `"F"`.
-#' @return Scalar mean relatedness over same-sex pairs within the group.
+#' @param cohesion_sex `"M"`, `"F"`, or `c("M", "F")` for both.
+#' @return Scalar: mean relatedness over same-sex pairs within the group,
+#'   summed over the requested sex(es).
 #' @keywords internal
 mean_same_sex_relatedness <- function(members, grm, sex, cohesion_sex = "M") {
-  same <- members[!is.na(sex[members]) & sex[members] == cohesion_sex]
-  if (length(same) < 2) {
-    return(0)
+  total <- 0
+  for (s in cohesion_sex) {
+    same <- members[!is.na(sex[members]) & sex[members] == s]
+    if (length(same) < 2) next
+    pairs <- t(utils::combn(same, 2))
+    total <- total + mean(grm[pairs])
   }
-  pairs <- t(utils::combn(same, 2))
-  mean(grm[pairs])
+  total
 }

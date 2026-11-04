@@ -13,10 +13,11 @@ mean_same_sex_relatedness(members, grm, sex, cohesion_sex = "M")
 
 \item{sex}{Named sex vector aligned to \code{grm}.}
 
-\item{cohesion_sex}{\code{"M"} or \code{"F"}.}
+\item{cohesion_sex}{\code{"M"}, \code{"F"}, or \code{c("M", "F")} for both.}
 }
 \value{
-Scalar mean relatedness over same-sex pairs within the group.
+Scalar: mean relatedness over same-sex pairs within the group,
+summed over the requested sex(es).
 }
 \description{
 Backs \code{\link[=energy_function]{energy_function()}}'s \code{w_cohesion} term. Deliberately separate from
@@ -29,5 +30,13 @@ Returns 0 for a group with fewer than two members of \code{cohesion_sex}, so a
 group that has been emptied of that sex is scored as having no cohesion
 rather than erroring — the same convention
 \code{\link[=mean_group_relatedness]{mean_group_relatedness()}} uses for a group with no cross-sex pairs.
+
+\code{cohesion_sex} may be a length-2 vector \code{c("M", "F")}, in which case the
+return value is the \strong{sum} of the group's mean male-male and mean
+female-female relatedness — the two-sided cohesion reward (an
+internally-related male unit plus an internally-related female unit). The
+two sexes' pair sets are disjoint, and disjoint from the male-female
+pairs that \code{\link[=mean_group_relatedness]{mean_group_relatedness()}} scores, so the terms do not
+double-count.
 }
 \keyword{internal}

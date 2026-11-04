@@ -79,6 +79,48 @@ test_that("cohesion_sex = 'F' scores female-female pairs instead", {
   expect_equal(unname(f_based$components[["cohesion"]]), -expected_f)
 })
 
+test_that("cohesion_sex = c('M', 'F') sums the male-male and female-female terms", {
+  x <- make_case(seed = 3)
+  m_based <- energy_function(
+    x$assignment, x$sim$grm, x$sim$sex, target_n = 6, target_male = 3,
+    target_female = 3, weights = list(w_cohesion = 1), cohesion_sex = "M"
+  )
+  f_based <- energy_function(
+    x$assignment, x$sim$grm, x$sim$sex, target_n = 6, target_male = 3,
+    target_female = 3, weights = list(w_cohesion = 1), cohesion_sex = "F"
+  )
+  both <- energy_function(
+    x$assignment, x$sim$grm, x$sim$sex, target_n = 6, target_male = 3,
+    target_female = 3, weights = list(w_cohesion = 1), cohesion_sex = c("M", "F")
+  )
+  expect_equal(
+    unname(both$components[["cohesion"]]),
+    unname(m_based$components[["cohesion"]] + f_based$components[["cohesion"]])
+  )
+  expect_equal(sum(both$components), both$energy)
+})
+
+test_that("two-sided cohesion helper adds both same-sex means", {
+  ids <- c("m1", "m2", "f1", "f2")
+  grm <- matrix(0.01, 4, 4, dimnames = list(ids, ids))
+  diag(grm) <- 0.5
+  grm["m1", "m2"] <- grm["m2", "m1"] <- 0.3
+  grm["f1", "f2"] <- grm["f2", "f1"] <- 0.2
+  sex <- stats::setNames(c("M", "M", "F", "F"), ids)
+  expect_equal(mean_same_sex_relatedness(ids, grm, sex, c("M", "F")), 0.5)
+})
+
+test_that("allocate_groups() accepts cohesion_sex = c('M', 'F')", {
+  sim <- simulate_candidates(n = 60, n_groups = 5, seed = 21)
+  res <- allocate_groups(
+    sim$grm, sim$sex, n_groups = 5,
+    target_n = 12, target_male = 6, target_female = 6,
+    weights = list(w_cohesion = 3), cohesion_sex = c("M", "F"),
+    n_iter = 1500, seed = 1
+  )
+  expect_lte(res$components[["cohesion"]], 0)
+})
+
 test_that("a group with fewer than two of cohesion_sex contributes 0", {
   ids <- c("m1", "f1", "f2")
   grm <- matrix(0.1, 3, 3, dimnames = list(ids, ids))

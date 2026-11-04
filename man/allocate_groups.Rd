@@ -21,7 +21,7 @@ allocate_groups(
   transfer_cost = NULL,
   skew = NULL,
   relatedness_pairs = c("cross_sex", "all"),
-  cohesion_sex = c("M", "F"),
+  cohesion_sex = "M",
   weights = list(),
   allow_unallocated = FALSE,
   must_allocate = NULL,
@@ -114,10 +114,19 @@ same-sex pairs don't produce offspring and so don't carry inbreeding
 risk. \code{"all"} counts every pair regardless of sex, for reuse of this
 function outside a breeding-group context.}
 
-\item{cohesion_sex}{Which sex the \code{w_cohesion} term applies to. \code{"M"}
-(default) is the meaningful case for a rotation scheme, because males
-hold nest sites and it is the \emph{sire} family that a tank carries across
-years. \code{"F"} is accepted for symmetry.}
+\item{cohesion_sex}{Which sex or sexes the \code{w_cohesion} term rewards
+kin-clustering in. \code{"M"} (default) is the meaningful case for a rotation
+scheme, because males hold nest sites and it is the \emph{sire} family that a
+tank carries across years. \code{"F"} clusters the female side instead (e.g.
+where maternity within a group cannot be resolved). Pass \code{c("M", "F")}
+to reward \strong{both at once}: the term then adds each group's mean
+male-male \emph{and} mean female-female relatedness, pushing the search
+toward tanks that are an internally-related male unit plus an
+internally-related female unit — while \code{w_relatedness} still drives the
+two units to be minimally related \emph{to each other}, so a manager can
+treat them as swappable single-sex units for rotation. A single
+\code{w_cohesion} scalar weights the two sides equally; a per-sex weight is
+not yet available.}
 
 \item{weights}{Named list of weighting scalars: \code{w_relatedness},
 \code{w_sex_ratio}, \code{w_density}, \code{w_transfer}, \code{w_cohesion}. Unset names fall

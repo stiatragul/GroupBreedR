@@ -11,7 +11,7 @@ summarize_groups(
   relatedness_pairs = c("cross_sex", "all"),
   skew = NULL,
   cohesion = FALSE,
-  cohesion_sex = c("M", "F")
+  cohesion_sex = "M"
 )
 }
 \arguments{
@@ -42,7 +42,9 @@ Inbreeding scheme wants it \emph{high}. See \code{\link[=energy_function]{energy
 \code{w_cohesion}. Requires \code{grm}. Default \code{FALSE}.}
 
 \item{cohesion_sex}{Which sex \code{mean_cohesion} is computed over; \code{"M"} by
-default. See \code{\link[=energy_function]{energy_function()}}.}
+default. Pass \code{c("M", "F")} to report the two-sided value (mean
+male-male plus mean female-female relatedness), matching a
+\code{cohesion_sex = c("M", "F")} allocation run. See \code{\link[=energy_function]{energy_function()}}.}
 }
 \value{
 A data frame with one row per group: \code{group}, \code{n}, \code{n_male},

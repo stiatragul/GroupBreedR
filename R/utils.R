@@ -69,7 +69,9 @@ grm_from_genlight <- function(gl, ...) {
 #'   Inbreeding scheme wants it *high*. See [energy_function()]'s
 #'   `w_cohesion`. Requires `grm`. Default `FALSE`.
 #' @param cohesion_sex Which sex `mean_cohesion` is computed over; `"M"` by
-#'   default. See [energy_function()].
+#'   default. Pass `c("M", "F")` to report the two-sided value (mean
+#'   male-male plus mean female-female relatedness), matching a
+#'   `cohesion_sex = c("M", "F")` allocation run. See [energy_function()].
 #' @return A data frame with one row per group: `group`, `n`, `n_male`,
 #'   `n_female`, `mean_relatedness` if `grm` was supplied, and
 #'   `mean_cohesion` if `cohesion = TRUE`.
@@ -78,9 +80,9 @@ summarize_groups <- function(result, sex, grm = NULL,
                              relatedness_pairs = c("cross_sex", "all"),
                              skew = NULL,
                              cohesion = FALSE,
-                             cohesion_sex = c("M", "F")) {
+                             cohesion_sex = "M") {
   relatedness_pairs <- match.arg(relatedness_pairs)
-  cohesion_sex <- match.arg(cohesion_sex)
+  cohesion_sex <- match.arg(cohesion_sex, c("M", "F"), several.ok = TRUE)
   if (cohesion && is.null(grm)) {
     stop("`cohesion = TRUE` requires `grm`.", call. = FALSE)
   }
