@@ -18,7 +18,7 @@ A symmetric, ID-named numeric matrix suitable for
 \description{
 Thin convenience wrapper around \code{dartR.captive::gl.grm()} that guarantees
 the ID-named, symmetric matrix shape \code{\link[=allocate_groups]{allocate_groups()}} expects. Kept
-separate from the core allocator so \code{cbpAllocateR} has no hard dependency
+separate from the core allocator so \code{GroupBreedR} has no hard dependency
 on dartR — use this if you already have a genlight object, or call
 \code{dartR.captive::gl.grm()} yourself and pass the matrix directly.
 }

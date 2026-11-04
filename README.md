@@ -1,4 +1,4 @@
-# cbpAllocateR
+# GroupBreedR
 
 Simulated-annealing group allocation for ex situ captive breeding programs:
 partitions genotyped candidates into discrete multi-male/multi-female
@@ -18,16 +18,16 @@ wider analysis pipeline.
 
 ```r
 # from within a checkout of cbp-optimiser:
-devtools::install("cbpAllocateR")
+devtools::install("GroupBreedR")
 
 # or for iterative development:
-devtools::load_all("cbpAllocateR")
+devtools::load_all("GroupBreedR")
 ```
 
 ## Usage
 
 ```r
-library(cbpAllocateR)
+library(GroupBreedR)
 
 # GRM + sex vector from real data, e.g.:
 #   grm <- grm_from_genlight(gl)          # wraps dartR.captive::gl.grm()

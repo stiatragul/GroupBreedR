@@ -27,7 +27,7 @@ validate_grm <- function(grm) {
 #'
 #' Thin convenience wrapper around `dartR.captive::gl.grm()` that guarantees
 #' the ID-named, symmetric matrix shape [allocate_groups()] expects. Kept
-#' separate from the core allocator so `cbpAllocateR` has no hard dependency
+#' separate from the core allocator so `GroupBreedR` has no hard dependency
 #' on dartR — use this if you already have a genlight object, or call
 #' `dartR.captive::gl.grm()` yourself and pass the matrix directly.
 #'

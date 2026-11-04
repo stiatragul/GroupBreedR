@@ -1,4 +1,4 @@
 library(testthat)
-library(cbpAllocateR)
+library(GroupBreedR)
 
-test_check("cbpAllocateR")
+test_check("GroupBreedR")
