@@ -53,7 +53,7 @@ Same scalar-or-per-group-vector rules as \code{target_n}.}
 \item{capacity}{Optional hard per-group maximum size — a single value
 (recycled) or a per-group vector, same rules as \code{target_n}. \code{NULL}
 (default): no hard cap, group size is governed only by the soft
-\code{target_n} density penalty.}
+\code{target_n} size penalty (\code{w_size}).}
 
 \item{min_diff_mf, max_diff_mf}{Optional hard bounds on \code{n_male - n_female}
 per group — single value (recycled) or per-group vector. \code{NULL}
@@ -129,8 +129,11 @@ treat them as swappable single-sex units for rotation. A single
 not yet available.}
 
 \item{weights}{Named list of weighting scalars: \code{w_relatedness},
-\code{w_sex_ratio}, \code{w_density}, \code{w_transfer}, \code{w_cohesion}. Unset names fall
-back to \code{\link[=default_weights]{default_weights()}}.
+\code{w_sex_ratio}, \code{w_size}, \code{w_transfer}, \code{w_cohesion}. Unset names fall
+back to \code{\link[=default_weights]{default_weights()}}. \code{w_size} weights the squared deviation of
+each group's headcount from its \code{target_n}. (\code{w_density}, the name used
+before 2026-11-05, is still accepted as a deprecated alias for
+\code{w_size} and gives a warning.)
 
 \code{w_cohesion} is a \strong{reward, not a penalty}, and is the one term whose
 sign runs the other way: it subtracts the summed mean within-group
@@ -200,7 +203,7 @@ for convergence diagnostics.}
 Partitions genotyped candidates into \code{n_groups} discrete breeding groups
 (tanks, enclosures, or institutions) so as to minimize the composite
 \code{\link[=energy_function]{energy_function()}} cost: low intra-group genomic relatedness, groups
-close to the target sex ratio, and groups close to the target density.
+close to the target sex ratio, and groups close to the target size.
 Unlike threshold-filtering tools (e.g. SWINGER), infeasible \emph{soft}
 constraint combinations degrade to a high-cost-but-returned solution
 rather than an abort — the trade-off is visible in \code{components} rather

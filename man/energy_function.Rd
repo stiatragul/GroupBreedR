@@ -44,7 +44,7 @@ a scalar for the common case of identical tanks.}
 Same scalar-or-per-group-vector rules as \code{target_n}.}
 
 \item{group_ids}{The full set of group labels to cost, including any with
-zero current members (an empty group still costs against its density/
+zero current members (an empty group still costs against its size/
 sex-ratio targets — that's deliberate: an unused tank when
 \code{target_n > 0} is a real facility-utilization cost). Defaults to the
 groups actually present in \code{assignment}, which is fine as long as no
@@ -99,8 +99,11 @@ treat them as swappable single-sex units for rotation. A single
 not yet available.}
 
 \item{weights}{Named list of weighting scalars: \code{w_relatedness},
-\code{w_sex_ratio}, \code{w_density}, \code{w_transfer}, \code{w_cohesion}. Unset names fall
-back to \code{\link[=default_weights]{default_weights()}}.
+\code{w_sex_ratio}, \code{w_size}, \code{w_transfer}, \code{w_cohesion}. Unset names fall
+back to \code{\link[=default_weights]{default_weights()}}. \code{w_size} weights the squared deviation of
+each group's headcount from its \code{target_n}. (\code{w_density}, the name used
+before 2026-11-05, is still accepted as a deprecated alias for
+\code{w_size} and gives a warning.)
 
 \code{w_cohesion} is a \strong{reward, not a penalty}, and is the one term whose
 sign runs the other way: it subtracts the summed mean within-group

@@ -24,7 +24,7 @@
 #' @param target_male,target_female Target male/female counts per group.
 #'   Same scalar-or-per-group-vector rules as `target_n`.
 #' @param group_ids The full set of group labels to cost, including any with
-#'   zero current members (an empty group still costs against its density/
+#'   zero current members (an empty group still costs against its size/
 #'   sex-ratio targets — that's deliberate: an unused tank when
 #'   `target_n > 0` is a real facility-utilization cost). Defaults to the
 #'   groups actually present in `assignment`, which is fine as long as no
@@ -72,8 +72,11 @@
 #'   `w_cohesion` scalar weights the two sides equally; a per-sex weight is
 #'   not yet available.
 #' @param weights Named list of weighting scalars: `w_relatedness`,
-#'   `w_sex_ratio`, `w_density`, `w_transfer`, `w_cohesion`. Unset names fall
-#'   back to [default_weights()].
+#'   `w_sex_ratio`, `w_size`, `w_transfer`, `w_cohesion`. Unset names fall
+#'   back to [default_weights()]. `w_size` weights the squared deviation of
+#'   each group's headcount from its `target_n`. (`w_density`, the name used
+#'   before 2026-11-05, is still accepted as a deprecated alias for
+#'   `w_size` and gives a warning.)
 #'
 #'   `w_cohesion` is a **reward, not a penalty**, and is the one term whose
 #'   sign runs the other way: it subtracts the summed mean within-group
@@ -130,7 +133,7 @@ energy_function <- function(assignment,
   ids <- rownames(grm)
   assignment <- assignment[ids]
   sex <- sex[ids]
-  w <- modifyList(default_weights(), weights)
+  w <- modifyList(default_weights(), normalise_weights(weights))
 
   if (is.null(group_ids)) {
     group_ids <- sort(unique(stats::na.omit(assignment)))
@@ -143,7 +146,7 @@ energy_function <- function(assignment,
 
   relatedness_term <- 0
   sex_ratio_term <- 0
-  density_term <- 0
+  size_term <- 0
   cohesion_term <- 0
 
   for (g in group_ids_chr) {
@@ -158,7 +161,7 @@ energy_function <- function(assignment,
     n_k <- length(members)
 
     sex_ratio_term <- sex_ratio_term + (m_k - target_male_g[[g]])^2 + (f_k - target_female_g[[g]])^2
-    density_term <- density_term + (n_k - target_n_g[[g]])^2
+    size_term <- size_term + (n_k - target_n_g[[g]])^2
   }
 
   transfer_term <- 0
@@ -183,7 +186,7 @@ energy_function <- function(assignment,
   components <- c(
     relatedness = w$w_relatedness * relatedness_term,
     sex_ratio   = w$w_sex_ratio * sex_ratio_term,
-    density     = w$w_density * density_term,
+    size        = w$w_size * size_term,
     transfer    = w$w_transfer * transfer_term,
     # Negated: cohesion is rewarded, not penalized. This component is <= 0
     # whenever relatedness is non-negative, which is intentional -- see the
@@ -197,7 +200,7 @@ energy_function <- function(assignment,
 #' Default energy-function weights
 #'
 #' @return A named list of scalar weights: `w_relatedness`, `w_sex_ratio`,
-#'   `w_density`, `w_transfer`, `w_cohesion`. These are starting points, not
+#'   `w_size`, `w_transfer`, `w_cohesion`. These are starting points, not
 #'   fitted values — tune them for the constraint priorities of a given
 #'   allocation. `w_transfer` and `w_cohesion` both default to 0, so their
 #'   terms are inert until deliberately switched on; see [energy_function()]
@@ -206,9 +209,26 @@ energy_function <- function(assignment,
 #' @export
 default_weights <- function() {
   list(
-    w_relatedness = 1, w_sex_ratio = 1, w_density = 1,
+    w_relatedness = 1, w_sex_ratio = 1, w_size = 1,
     w_transfer = 0, w_cohesion = 0
   )
+}
+
+# Accept `w_density`, the pre-2026-11-05 name of `w_size`, as a deprecated
+# alias. This must be handled explicitly: modifyList() would otherwise accept
+# the unknown name without complaint and leave `w_size` at its default, so a
+# caller zeroing `w_density` would silently keep the size term on.
+# allocate_groups() calls this once up front so the warning is not repeated
+# on every iteration of the search.
+normalise_weights <- function(weights) {
+  if (!"w_density" %in% names(weights)) return(weights)
+  if ("w_size" %in% names(weights)) {
+    stop("Supply either `w_size` or its deprecated alias `w_density`, not both.",
+         call. = FALSE)
+  }
+  warning("`w_density` is deprecated; use `w_size` instead.", call. = FALSE)
+  names(weights)[names(weights) == "w_density"] <- "w_size"
+  weights
 }
 
 #' Resolve a scalar-or-per-group value into a named, group-indexed vector

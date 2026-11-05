@@ -8,7 +8,7 @@ default_weights()
 }
 \value{
 A named list of scalar weights: \code{w_relatedness}, \code{w_sex_ratio},
-\code{w_density}, \code{w_transfer}, \code{w_cohesion}. These are starting points, not
+\code{w_size}, \code{w_transfer}, \code{w_cohesion}. These are starting points, not
 fitted values — tune them for the constraint priorities of a given
 allocation. \code{w_transfer} and \code{w_cohesion} both default to 0, so their
 terms are inert until deliberately switched on; see \code{\link[=energy_function]{energy_function()}}

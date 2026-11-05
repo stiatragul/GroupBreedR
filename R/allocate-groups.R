@@ -3,7 +3,7 @@
 #' Partitions genotyped candidates into `n_groups` discrete breeding groups
 #' (tanks, enclosures, or institutions) so as to minimize the composite
 #' [energy_function()] cost: low intra-group genomic relatedness, groups
-#' close to the target sex ratio, and groups close to the target density.
+#' close to the target sex ratio, and groups close to the target size.
 #' Unlike threshold-filtering tools (e.g. SWINGER), infeasible *soft*
 #' constraint combinations degrade to a high-cost-but-returned solution
 #' rather than an abort — the trade-off is visible in `components` rather
@@ -40,7 +40,7 @@
 #' @param capacity Optional hard per-group maximum size — a single value
 #'   (recycled) or a per-group vector, same rules as `target_n`. `NULL`
 #'   (default): no hard cap, group size is governed only by the soft
-#'   `target_n` density penalty.
+#'   `target_n` size penalty (`w_size`).
 #' @param min_diff_mf,max_diff_mf Optional hard bounds on `n_male - n_female`
 #'   per group — single value (recycled) or per-group vector. `NULL`
 #'   (default): no hard bound, sex ratio is governed only by the soft
@@ -131,6 +131,9 @@ allocate_groups <- function(grm,
   validate_grm(grm)
   relatedness_pairs <- match.arg(relatedness_pairs)
   cohesion_sex <- match.arg(cohesion_sex, c("M", "F"), several.ok = TRUE)
+  # Resolve the deprecated `w_density` alias once here, so energy_function()
+  # (called every iteration) neither warns repeatedly nor sees the old name.
+  weights <- normalise_weights(weights)
   ids <- rownames(grm)
   sex <- sex[ids]
   if (any(!sex %in% c("M", "F"))) {

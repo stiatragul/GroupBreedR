@@ -21,7 +21,7 @@ test_that("energy_function supports per-group target vectors and costs empty gro
     target_n = c(2, 5), target_male = 1, target_female = 1,
     group_ids = c(1, 2)
   )
-  expect_equal(unname(result$components["density"]), 9)
+  expect_equal(unname(result$components["size"]), 9)
 
   # group_ids includes a third, currently-empty group -- it still costs
   # against its own target_n (an unused tank is a real utilization cost)
@@ -30,7 +30,7 @@ test_that("energy_function supports per-group target vectors and costs empty gro
     target_n = c(2, 5, 3), target_male = 1, target_female = 1,
     group_ids = c(1, 2, 3)
   )
-  expect_equal(unname(result_with_empty$components["density"]), 9 + 3^2)
+  expect_equal(unname(result_with_empty$components["size"]), 9 + 3^2)
 })
 
 test_that("relatedness_pairs = 'cross_sex' (default) excludes same-sex pairs; 'all' includes them", {

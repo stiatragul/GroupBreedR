@@ -9,7 +9,7 @@ test_that("validate_grm catches malformed matrices", {
   expect_error(validate_grm(asym), "symmetric")
 })
 
-test_that("energy_function returns zero relatedness/sex/density cost for a perfect allocation", {
+test_that("energy_function returns zero relatedness/sex/size cost for a perfect allocation", {
   ids <- paste0("i", 1:4)
   grm <- matrix(0, 4, 4, dimnames = list(ids, ids))
   sex <- stats::setNames(c("M", "F", "M", "F"), ids)
@@ -23,10 +23,10 @@ test_that("energy_function returns zero relatedness/sex/density cost for a perfe
   expect_equal(result$energy, 0)
   expect_equal(unname(result$components["relatedness"]), 0)
   expect_equal(unname(result$components["sex_ratio"]), 0)
-  expect_equal(unname(result$components["density"]), 0)
+  expect_equal(unname(result$components["size"]), 0)
 })
 
-test_that("energy_function penalizes deviation from target sex ratio and density", {
+test_that("energy_function penalizes deviation from target sex ratio and size", {
   ids <- paste0("i", 1:4)
   grm <- matrix(0, 4, 4, dimnames = list(ids, ids))
   sex <- stats::setNames(c("M", "M", "M", "F"), ids) # 3 males, 1 female, all one group
@@ -37,9 +37,9 @@ test_that("energy_function penalizes deviation from target sex ratio and density
     target_n = 2, target_male = 1, target_female = 1
   )
 
-  # sex_ratio: (3-1)^2 + (1-1)^2 = 4 ; density: (4-2)^2 = 4
+  # sex_ratio: (3-1)^2 + (1-1)^2 = 4 ; size: (4-2)^2 = 4
   expect_equal(unname(result$components["sex_ratio"]), 4)
-  expect_equal(unname(result$components["density"]), 4)
+  expect_equal(unname(result$components["size"]), 4)
 })
 
 test_that("energy_function ignores unallocated (NA) individuals", {
@@ -55,7 +55,7 @@ test_that("energy_function ignores unallocated (NA) individuals", {
   )
 
   expect_equal(unname(result$components["relatedness"]), 0.3)
-  expect_equal(unname(result$components["density"]), 0)
+  expect_equal(unname(result$components["size"]), 0)
 })
 
 test_that("skew weighting shifts relatedness toward the dominant male's relationships", {
@@ -158,4 +158,70 @@ test_that("summarize_groups reports mean_relatedness only when given a GRM", {
   full <- summarize_groups(result, sex, grm = grm)
   expect_equal(full$mean_relatedness, c(0.5, 0.5))
   expect_equal(full$n, c(2L, 2L))
+})
+
+test_that("w_size scales the size term, and w_size = 0 switches it off", {
+  ids <- paste0("i", 1:4)
+  grm <- matrix(0, 4, 4, dimnames = list(ids, ids))
+  sex <- stats::setNames(c("M", "M", "M", "F"), ids)
+  assignment <- stats::setNames(rep(1, 4), ids) # size cost (4-2)^2 = 4
+
+  base <- energy_function(assignment, grm, sex,
+                          target_n = 2, target_male = 1, target_female = 1)
+  off <- energy_function(assignment, grm, sex,
+                         target_n = 2, target_male = 1, target_female = 1,
+                         weights = list(w_size = 0))
+  triple <- energy_function(assignment, grm, sex,
+                            target_n = 2, target_male = 1, target_female = 1,
+                            weights = list(w_size = 3))
+
+  expect_equal(unname(base$components["size"]), 4)
+  expect_equal(unname(off$components["size"]), 0)
+  expect_equal(unname(triple$components["size"]), 12)
+  expect_true("w_size" %in% names(default_weights()))
+  expect_false("w_density" %in% names(default_weights()))
+})
+
+test_that("deprecated w_density is accepted as an alias of w_size, with a warning", {
+  ids <- paste0("i", 1:4)
+  grm <- matrix(0, 4, 4, dimnames = list(ids, ids))
+  sex <- stats::setNames(c("M", "M", "M", "F"), ids)
+  assignment <- stats::setNames(rep(1, 4), ids)
+
+  new <- energy_function(assignment, grm, sex,
+                         target_n = 2, target_male = 1, target_female = 1,
+                         weights = list(w_size = 0))
+  expect_warning(
+    old <- energy_function(assignment, grm, sex,
+                           target_n = 2, target_male = 1, target_female = 1,
+                           weights = list(w_density = 0)),
+    "deprecated"
+  )
+  # the alias must actually take effect, not be silently ignored
+  expect_equal(old$energy, new$energy)
+  expect_equal(unname(old$components["size"]), 0)
+})
+
+test_that("supplying both w_size and w_density is an error", {
+  ids <- paste0("i", 1:4)
+  grm <- matrix(0, 4, 4, dimnames = list(ids, ids))
+  sex <- stats::setNames(c("M", "F", "M", "F"), ids)
+  assignment <- stats::setNames(c(1, 1, 2, 2), ids)
+  expect_error(
+    energy_function(assignment, grm, sex,
+                    target_n = 2, target_male = 1, target_female = 1,
+                    weights = list(w_size = 1, w_density = 1)),
+    "not both"
+  )
+})
+
+test_that("allocate_groups warns once about w_density, not once per iteration", {
+  sim <- simulate_candidates(n = 12, n_groups = 3, seed = 1)
+  w <- testthat::capture_warnings(
+    allocate_groups(grm = sim$grm, sex = sim$sex, n_groups = 3,
+                    target_n = 4, target_male = 2, target_female = 2,
+                    n_iter = 200, weights = list(w_density = 0), seed = 1)
+  )
+  expect_length(w, 1)
+  expect_match(w, "deprecated")
 })

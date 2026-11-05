@@ -7,7 +7,7 @@ Authors@R: c(
 Description: Partitions genotyped captive-breeding candidates into discrete
     multi-male/multi-female housing groups (tanks, enclosures, or
     institutions) that jointly satisfy facility capacity, sex-ratio, and
-    density constraints while minimizing intra-group genomic relatedness.
+    group-size constraints while minimizing intra-group genomic relatedness.
     Implemented as a metaheuristic (simulated annealing) alternative to
     threshold-filtering tools such as SWINGER, designed to scale to
     populations and constraint sets where threshold filtering fails to

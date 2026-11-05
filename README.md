@@ -3,7 +3,7 @@
 Simulated-annealing group allocation for ex situ captive breeding programs:
 partitions genotyped candidates into discrete multi-male/multi-female
 housing groups (tanks, enclosures, or institutions) that jointly satisfy
-facility capacity, sex-ratio, and density constraints while minimizing
+facility capacity, sex-ratio, and group-size constraints while minimizing
 intra-group genomic relatedness.
 
 Developed alongside — but designed to be usable independently of — the
