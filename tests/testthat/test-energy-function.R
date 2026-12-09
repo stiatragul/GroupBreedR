@@ -123,26 +123,28 @@ test_that("transfer cost errors rather than silently doing nothing without group
 })
 
 test_that("allocate_groups avoids transfers when the transfer weight dominates", {
-  set.seed(42)
-  sim <- simulate_candidates(n = 16, n_groups = 4)
-  ids <- rownames(sim$grm)
-  # two sites, two tanks each; individuals start evenly split between sites
-  inst <- stats::setNames(rep(c("A", "B"), each = 8), ids)
-  group_inst <- c("1" = "A", "2" = "A", "3" = "B", "4" = "B")
+  suppress_sex_ratio_target_warning({
+    set.seed(42)
+    sim <- simulate_candidates(n = 16, n_groups = 4)
+    ids <- rownames(sim$grm)
+    # two sites, two tanks each; individuals start evenly split between sites
+    inst <- stats::setNames(rep(c("A", "B"), each = 8), ids)
+    group_inst <- c("1" = "A", "2" = "A", "3" = "B", "4" = "B")
 
-  result <- allocate_groups(
-    grm = sim$grm, sex = sim$sex, n_groups = 4,
-    target_n = 4, target_male = 2, target_female = 2,
-    institution = inst, group_institution = group_inst,
-    transfer_cost = stats::setNames(rep(1000, 16), ids),
-    weights = list(w_transfer = 1),
-    n_iter = 3000, seed = 1
-  )
+    result <- allocate_groups(
+      grm = sim$grm, sex = sim$sex, n_groups = 4,
+      target_n = 4, target_male = 2, target_female = 2,
+      institution = inst, group_institution = group_inst,
+      transfer_cost = stats::setNames(rep(1000, 16), ids),
+      weights = list(w_transfer = 1),
+      n_iter = 3000, seed = 1
+    )
 
-  a <- result$assignment
-  placed <- names(a)[!is.na(a)]
-  expect_equal(unname(result$components["transfer"]), 0)
-  expect_true(all(inst[placed] == group_inst[as.character(a[placed])]))
+    a <- result$assignment
+    placed <- names(a)[!is.na(a)]
+    expect_equal(unname(result$components["transfer"]), 0)
+    expect_true(all(inst[placed] == group_inst[as.character(a[placed])]))
+  })
 })
 
 test_that("summarize_groups reports mean_relatedness only when given a GRM", {
@@ -217,6 +219,7 @@ test_that("supplying both w_size and w_density is an error", {
 
 test_that("allocate_groups warns once about w_density, not once per iteration", {
   sim <- simulate_candidates(n = 12, n_groups = 3, seed = 1)
+  sim$sex[] <- rep(c("M", "F"), each = 6) # reachable targets: no sex warning
   w <- testthat::capture_warnings(
     allocate_groups(grm = sim$grm, sex = sim$sex, n_groups = 3,
                     target_n = 4, target_male = 2, target_female = 2,
@@ -224,4 +227,15 @@ test_that("allocate_groups warns once about w_density, not once per iteration", 
   )
   expect_length(w, 1)
   expect_match(w, "deprecated")
+})
+
+test_that("allocate_groups warns when the pool cannot meet the sex targets", {
+  sim <- simulate_candidates(n = 12, n_groups = 3, seed = 1)
+  sim$sex[] <- rep(c("M", "F"), times = c(8, 4))
+  expect_warning(
+    allocate_groups(grm = sim$grm, sex = sim$sex, n_groups = 3,
+                    target_n = 4, target_male = 2, target_female = 2,
+                    n_iter = 10, seed = 1),
+    "need 6 'F'"
+  )
 })

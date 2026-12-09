@@ -111,14 +111,16 @@ test_that("two-sided cohesion helper adds both same-sex means", {
 })
 
 test_that("allocate_groups() accepts cohesion_sex = c('M', 'F')", {
-  sim <- simulate_candidates(n = 60, n_groups = 5, seed = 21)
-  res <- allocate_groups(
-    sim$grm, sim$sex, n_groups = 5,
-    target_n = 12, target_male = 6, target_female = 6,
-    weights = list(w_cohesion = 3), cohesion_sex = c("M", "F"),
-    n_iter = 1500, seed = 1
-  )
-  expect_lte(res$components[["cohesion"]], 0)
+  suppress_sex_ratio_target_warning({
+    sim <- simulate_candidates(n = 60, n_groups = 5, seed = 21)
+    res <- allocate_groups(
+      sim$grm, sim$sex, n_groups = 5,
+      target_n = 12, target_male = 6, target_female = 6,
+      weights = list(w_cohesion = 3), cohesion_sex = c("M", "F"),
+      n_iter = 1500, seed = 1
+    )
+    expect_lte(res$components[["cohesion"]], 0)
+  })
 })
 
 test_that("a group with fewer than two of cohesion_sex contributes 0", {
@@ -156,27 +158,29 @@ test_that("allocate_groups() with w_cohesion > 0 retains more male family struct
 })
 
 test_that("summarize_groups() can report per-group cohesion", {
-  sim <- simulate_candidates(n = 40, n_groups = 4, seed = 12)
-  res <- allocate_groups(
-    sim$grm, sim$sex, n_groups = 4,
-    target_n = 10, target_male = 5, target_female = 5,
-    n_iter = 500, seed = 1
-  )
+  suppress_sex_ratio_target_warning({
+    sim <- simulate_candidates(n = 40, n_groups = 4, seed = 12)
+    res <- allocate_groups(
+      sim$grm, sim$sex, n_groups = 4,
+      target_n = 10, target_male = 5, target_female = 5,
+      n_iter = 500, seed = 1
+    )
 
-  plain <- summarize_groups(res, sim$sex, grm = sim$grm)
-  expect_false("mean_cohesion" %in% names(plain))
+    plain <- summarize_groups(res, sim$sex, grm = sim$grm)
+    expect_false("mean_cohesion" %in% names(plain))
 
-  with_coh <- summarize_groups(res, sim$sex, grm = sim$grm, cohesion = TRUE)
-  expect_true("mean_cohesion" %in% names(with_coh))
-  expect_equal(nrow(with_coh), nrow(plain))
+    with_coh <- summarize_groups(res, sim$sex, grm = sim$grm, cohesion = TRUE)
+    expect_true("mean_cohesion" %in% names(with_coh))
+    expect_equal(nrow(with_coh), nrow(plain))
 
-  g <- with_coh$group[[1]]
-  m <- names(res$assignment)[!is.na(res$assignment) & res$assignment == g]
-  m <- m[sim$sex[m] == "M"]
-  expect_equal(
-    with_coh$mean_cohesion[[1]],
-    if (length(m) < 2) 0 else mean(sim$grm[t(utils::combn(m, 2))])
-  )
+    g <- with_coh$group[[1]]
+    m <- names(res$assignment)[!is.na(res$assignment) & res$assignment == g]
+    m <- m[sim$sex[m] == "M"]
+    expect_equal(
+      with_coh$mean_cohesion[[1]],
+      if (length(m) < 2) 0 else mean(sim$grm[t(utils::combn(m, 2))])
+    )
 
-  expect_error(summarize_groups(res, sim$sex, cohesion = TRUE), "requires `grm`")
+    expect_error(summarize_groups(res, sim$sex, cohesion = TRUE), "requires `grm`")
+  })
 })

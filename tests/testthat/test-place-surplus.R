@@ -183,23 +183,25 @@ test_that("target_female steers the spread and w_spread is validated", {
 })
 
 test_that("it can derive rosters from an allocate_groups() result", {
-  sim <- simulate_candidates(n = 40, n_groups = 4, seed = 8)
-  alloc <- allocate_groups(
-    sim$grm, sim$sex, n_groups = 4,
-    target_n = 10, target_male = 5, target_female = 5,
-    n_iter = 200, seed = 1
-  )
+  suppress_sex_ratio_target_warning({
+    sim <- simulate_candidates(n = 40, n_groups = 4, seed = 8)
+    alloc <- allocate_groups(
+      sim$grm, sim$sex, n_groups = 4,
+      target_n = 10, target_male = 5, target_female = 5,
+      n_iter = 200, seed = 1
+    )
 
-  # Hold out a few females as the surplus.
-  fem <- names(sim$sex)[sim$sex == "F"]
-  surplus <- fem[1:3]
-  alloc$assignment[surplus] <- NA
+    # Hold out a few females as the surplus.
+    fem <- names(sim$sex)[sim$sex == "F"]
+    surplus <- fem[1:3]
+    alloc$assignment[surplus] <- NA
 
-  res <- place_surplus_females(
-    sim$grm, females = surplus, allocation = alloc, sex = sim$sex
-  )
-  expect_setequal(names(res$assignment), surplus)
-  expect_true(all(!is.na(res$assignment)))
+    res <- place_surplus_females(
+      sim$grm, females = surplus, allocation = alloc, sex = sim$sex
+    )
+    expect_setequal(names(res$assignment), surplus)
+    expect_true(all(!is.na(res$assignment)))
+  })
 })
 
 test_that("it errors informatively on bad input", {

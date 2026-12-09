@@ -55,52 +55,58 @@ test_that("relatedness_pairs = 'cross_sex' (default) excludes same-sex pairs; 'a
 })
 
 test_that("allocate_groups respects hard per-group capacity", {
-  sim <- simulate_candidates(n = 16, n_groups = 2, seed = 10)
-  result <- allocate_groups(
-    grm = sim$grm, sex = sim$sex,
-    n_groups = 2, target_n = 8, target_male = 4, target_female = 4,
-    capacity = c(6, 10),
-    n_iter = 3000, seed = 10
-  )
+  suppress_sex_ratio_target_warning({
+    sim <- simulate_candidates(n = 16, n_groups = 2, seed = 10)
+    result <- allocate_groups(
+      grm = sim$grm, sex = sim$sex,
+      n_groups = 2, target_n = 8, target_male = 4, target_female = 4,
+      capacity = c(6, 10),
+      n_iter = 3000, seed = 10
+    )
 
-  counts <- table(result$assignment)
-  expect_lte(unname(counts["1"]), 6)
-  expect_lte(unname(counts["2"]), 10)
-  expect_equal(sum(counts), 16) # allow_unallocated = FALSE: everyone placed
+    counts <- table(result$assignment)
+    expect_lte(unname(counts["1"]), 6)
+    expect_lte(unname(counts["2"]), 10)
+    expect_equal(sum(counts), 16) # allow_unallocated = FALSE: everyone placed
+  })
 })
 
 test_that("allocate_groups respects hard min_diff_mf/max_diff_mf bounds", {
-  sim <- simulate_candidates(n = 20, n_groups = 2, seed = 11)
-  result <- allocate_groups(
-    grm = sim$grm, sex = sim$sex,
-    n_groups = 2, target_n = 10, target_male = 5, target_female = 5,
-    min_diff_mf = -2, max_diff_mf = 2,
-    n_iter = 5000, seed = 11
-  )
+  suppress_sex_ratio_target_warning({
+    sim <- simulate_candidates(n = 20, n_groups = 2, seed = 11)
+    result <- allocate_groups(
+      grm = sim$grm, sex = sim$sex,
+      n_groups = 2, target_n = 10, target_male = 5, target_female = 5,
+      min_diff_mf = -2, max_diff_mf = 2,
+      n_iter = 5000, seed = 11
+    )
 
-  for (g in c(1, 2)) {
-    members <- names(result$assignment)[result$assignment == g]
-    diff_mf <- sum(sim$sex[members] == "M") - sum(sim$sex[members] == "F")
-    expect_gte(diff_mf, -2)
-    expect_lte(diff_mf, 2)
-  }
+    for (g in c(1, 2)) {
+      members <- names(result$assignment)[result$assignment == g]
+      diff_mf <- sum(sim$sex[members] == "M") - sum(sim$sex[members] == "F")
+      expect_gte(diff_mf, -2)
+      expect_lte(diff_mf, 2)
+    }
+  })
 })
 
 test_that("allocate_groups respects eligible_groups (hard categorical restriction)", {
-  sim <- simulate_candidates(n = 12, n_groups = 3, seed = 12)
-  ids <- rownames(sim$grm)
-  # first 4 individuals restricted to group 1 only; rest unrestricted
-  restricted <- ids[1:4]
-  eligible <- stats::setNames(rep(list(1L), length(restricted)), restricted)
+  suppress_sex_ratio_target_warning({
+    sim <- simulate_candidates(n = 12, n_groups = 3, seed = 12)
+    ids <- rownames(sim$grm)
+    # first 4 individuals restricted to group 1 only; rest unrestricted
+    restricted <- ids[1:4]
+    eligible <- stats::setNames(rep(list(1L), length(restricted)), restricted)
 
-  result <- allocate_groups(
-    grm = sim$grm, sex = sim$sex,
-    n_groups = 3, target_n = 4, target_male = 2, target_female = 2,
-    eligible_groups = eligible,
-    n_iter = 3000, seed = 12
-  )
+    result <- allocate_groups(
+      grm = sim$grm, sex = sim$sex,
+      n_groups = 3, target_n = 4, target_male = 2, target_female = 2,
+      eligible_groups = eligible,
+      n_iter = 3000, seed = 12
+    )
 
-  expect_true(all(result$assignment[restricted] == 1))
+    expect_true(all(result$assignment[restricted] == 1))
+  })
 })
 
 test_that("allocate_groups errors when hard capacity can't fit the population (allow_unallocated = FALSE)", {
@@ -163,59 +169,61 @@ test_that("allocate_groups_multistart gives identical results serial vs. paralle
 })
 
 test_that("initial_assignment warm-starts the search and is validated", {
-  set.seed(3)
-  sim <- simulate_candidates(n = 16, n_groups = 4)
-  ids <- rownames(sim$grm)
-  good <- stats::setNames(rep(1:4, each = 4), ids)
+  suppress_sex_ratio_target_warning({
+    set.seed(3)
+    sim <- simulate_candidates(n = 16, n_groups = 4)
+    ids <- rownames(sim$grm)
+    good <- stats::setNames(rep(1:4, each = 4), ids)
 
-  args <- list(
-    grm = sim$grm, sex = sim$sex, n_groups = 4,
-    target_n = 4, target_male = 2, target_female = 2,
-    capacity = 4, n_iter = 200, seed = 1
-  )
+    args <- list(
+      grm = sim$grm, sex = sim$sex, n_groups = 4,
+      target_n = 4, target_male = 2, target_female = 2,
+      capacity = 4, n_iter = 200, seed = 1
+    )
 
-  # a valid warm start is accepted and never returns a worse energy than it started at
-  start_energy <- energy_function(
-    good, sim$grm, sim$sex, target_n = 4, target_male = 2, target_female = 2, group_ids = 1:4
-  )$energy
-  res <- do.call(allocate_groups, c(args, list(initial_assignment = good)))
-  expect_lte(res$energy, start_energy)
+    # a valid warm start is accepted and never returns a worse energy than it started at
+    start_energy <- energy_function(
+      good, sim$grm, sim$sex, target_n = 4, target_male = 2, target_female = 2, group_ids = 1:4
+    )$energy
+    res <- do.call(allocate_groups, c(args, list(initial_assignment = good)))
+    expect_lte(res$energy, start_energy)
 
-  # zero iterations must hand the warm start straight back
-  held <- do.call(allocate_groups, c(
-    utils::modifyList(args, list(n_iter = 0)), list(initial_assignment = good)
-  ))
-  expect_equal(held$assignment, good)
+    # zero iterations must hand the warm start straight back
+    held <- do.call(allocate_groups, c(
+      utils::modifyList(args, list(n_iter = 0)), list(initial_assignment = good)
+    ))
+    expect_equal(held$assignment, good)
 
-  # over capacity: 5 individuals in group 1, which caps at 4
-  over_cap <- stats::setNames(c(rep(1L, 5), rep(2L, 4), rep(3L, 4), rep(4L, 3)), ids)
-  expect_error(
-    do.call(allocate_groups, c(args, list(initial_assignment = over_cap))),
-    "violates capacity"
-  )
+    # over capacity: 5 individuals in group 1, which caps at 4
+    over_cap <- stats::setNames(c(rep(1L, 5), rep(2L, 4), rep(3L, 4), rep(4L, 3)), ids)
+    expect_error(
+      do.call(allocate_groups, c(args, list(initial_assignment = over_cap))),
+      "violates capacity"
+    )
 
-  # ineligible placement
-  expect_error(
-    do.call(allocate_groups, c(args, list(
-      initial_assignment = good,
-      eligible_groups = stats::setNames(list(2:4), ids[1]) # id1 barred from group 1
-    ))),
-    "not eligible"
-  )
+    # ineligible placement
+    expect_error(
+      do.call(allocate_groups, c(args, list(
+        initial_assignment = good,
+        eligible_groups = stats::setNames(list(2:4), ids[1]) # id1 barred from group 1
+      ))),
+      "not eligible"
+    )
 
-  # missing ids
-  expect_error(
-    do.call(allocate_groups, c(args, list(initial_assignment = good[1:5]))),
-    "must be named"
-  )
+    # missing ids
+    expect_error(
+      do.call(allocate_groups, c(args, list(initial_assignment = good[1:5]))),
+      "must be named"
+    )
 
-  # out-of-range group label
-  bad_label <- good
-  bad_label[1] <- 99L
-  expect_error(
-    do.call(allocate_groups, c(args, list(initial_assignment = bad_label))),
-    "outside 1\\.\\.4"
-  )
+    # out-of-range group label
+    bad_label <- good
+    bad_label[1] <- 99L
+    expect_error(
+      do.call(allocate_groups, c(args, list(initial_assignment = bad_label))),
+      "outside 1\\.\\.4"
+    )
+  })
 })
 
 test_that("constrained init repairs a skewed pool with a surplus bench", {
@@ -301,16 +309,18 @@ test_that("benched individuals can enter when every group is already at capacity
 })
 
 test_that("must_allocate individuals are never benched (lean path)", {
-  sim <- simulate_candidates(n = 20, n_groups = 3, seed = 7)
-  keepers <- rownames(sim$grm)[c(1, 4, 9, 15)]
-  res <- allocate_groups(
-    grm = sim$grm, sex = sim$sex, n_groups = 3,
-    target_n = 6, target_male = 3, target_female = 3,
-    allow_unallocated = TRUE, must_allocate = keepers,
-    n_iter = 3000, seed = 7
-  )
-  expect_false(anyNA(res$assignment[keepers]))
-  expect_true(anyNA(res$assignment)) # some non-keepers still allowed off
+  suppress_sex_ratio_target_warning({
+    sim <- simulate_candidates(n = 20, n_groups = 3, seed = 7)
+    keepers <- rownames(sim$grm)[c(1, 4, 9, 15)]
+    res <- allocate_groups(
+      grm = sim$grm, sex = sim$sex, n_groups = 3,
+      target_n = 6, target_male = 3, target_female = 3,
+      allow_unallocated = TRUE, must_allocate = keepers,
+      n_iter = 3000, seed = 7
+    )
+    expect_false(anyNA(res$assignment[keepers]))
+    expect_true(anyNA(res$assignment)) # some non-keepers still allowed off
+  })
 })
 
 test_that("must_allocate individuals are never benched (hard-constrained, pool > capacity)", {
@@ -351,17 +361,83 @@ test_that("must_allocate errors on unknown ids and on over-subscription", {
 })
 
 test_that("warm start that benches a must_allocate individual is rejected", {
-  sim <- simulate_candidates(n = 15, n_groups = 3, seed = 10)
-  ids <- rownames(sim$grm)
-  warm <- stats::setNames(rep(1:3, length.out = 15), ids)
-  warm[ids[2]] <- NA # bench one
+  suppress_sex_ratio_target_warning({
+    sim <- simulate_candidates(n = 15, n_groups = 3, seed = 10)
+    ids <- rownames(sim$grm)
+    warm <- stats::setNames(rep(1:3, length.out = 15), ids)
+    warm[ids[2]] <- NA # bench one
+    expect_error(
+      allocate_groups(
+        grm = sim$grm, sex = sim$sex, n_groups = 3,
+        target_n = 5, target_male = 2, target_female = 3,
+        allow_unallocated = TRUE, must_allocate = ids[2],
+        initial_assignment = warm, n_iter = 10
+      ),
+      "must-allocate"
+    )
+  })
+})
+
+test_that("group sizes can reach unequal targets when everyone must be placed", {
+  suppress_sex_ratio_target_warning({
+    s <- simulate_candidates(n = 24, n_groups = 4, seed = 1)
+    n_target <- c(4, 4, 8, 8)
+    r <- allocate_groups(
+      s$grm, s$sex, n_groups = 4, target_n = n_target,
+      target_male = n_target / 2, target_female = n_target / 2,
+      weights = list(w_sex_ratio = 0), n_iter = 5000, seed = 1
+    )
+    expect_equal(tabulate(r$assignment, 4), n_target)
+    expect_false(anyNA(r$assignment))
+  })
+})
+
+test_that("single-individual moves respect capacity, sex bounds and eligibility", {
+  suppress_sex_ratio_target_warning({
+    s <- simulate_candidates(n = 24, n_groups = 4, seed = 2)
+    ids <- rownames(s$grm)
+    eligible <- stats::setNames(rep(list(c(1L, 2L)), 3), ids[1:3])
+    for (sd in 1:3) {
+      r <- allocate_groups(
+        s$grm, s$sex, n_groups = 4, target_n = 6, target_male = 3, target_female = 3,
+        capacity = 9, min_diff_mf = -6, max_diff_mf = 6, eligible_groups = eligible,
+        n_iter = 3000, seed = sd
+      )
+      expect_false(anyNA(r$assignment))
+      expect_true(all(tabulate(r$assignment, 4) <= 9))
+      expect_true(all(r$assignment[ids[1:3]] %in% c(1, 2)))
+      diff_mf <- vapply(1:4, function(g) {
+        m <- ids[r$assignment == g]
+        sum(s$sex[m] == "M") - sum(s$sex[m] == "F")
+      }, numeric(1))
+      expect_true(all(abs(diff_mf) <= 6))
+    }
+  })
+})
+
+test_that("a skew vector with zeros does not break the search", {
+  suppress_sex_ratio_target_warning({
+    s <- simulate_candidates(n = 24, n_groups = 4, seed = 1)
+    males <- names(s$sex)[s$sex == "M"]
+    skew <- stats::setNames(c(5, rep(0, length(males) - 1)), males)
+    for (pairs in c("cross_sex", "all")) {
+      r <- allocate_groups(
+        s$grm, s$sex, n_groups = 4, target_n = 6, target_male = 3, target_female = 3,
+        skew = skew, relatedness_pairs = pairs, n_iter = 500, seed = 1
+      )
+      expect_true(is.finite(r$energy))
+    }
+  })
+})
+
+test_that("transfer_cost without institution errors instead of being ignored", {
+  s <- simulate_candidates(n = 24, n_groups = 4, seed = 1)
+  cost <- stats::setNames(rep(1, 24), rownames(s$grm))
   expect_error(
     allocate_groups(
-      grm = sim$grm, sex = sim$sex, n_groups = 3,
-      target_n = 5, target_male = 2, target_female = 3,
-      allow_unallocated = TRUE, must_allocate = ids[2],
-      initial_assignment = warm, n_iter = 10
+      s$grm, s$sex, n_groups = 4, target_n = 6, target_male = 3, target_female = 3,
+      transfer_cost = cost, n_iter = 10, seed = 1
     ),
-    "must-allocate"
+    "institution"
   )
 })
