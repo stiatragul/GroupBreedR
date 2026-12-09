@@ -25,7 +25,10 @@ Imports:
     utils
 Suggests:
     testthat (>= 3.0.0),
-    dartR.captive
+    dartR.captive,
+    knitr,
+    rmarkdown
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 URL: https://github.com/stiatragul/GroupBreedR
 BugReports: https://github.com/stiatragul/GroupBreedR/issues
