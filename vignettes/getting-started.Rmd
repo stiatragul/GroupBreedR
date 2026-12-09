@@ -11,7 +11,7 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-GroupBreedR divides breeding candidates among enclosures (tanks, aviaries, pens, etc.) in which several males and females live together, so that the males and females sharing an enclosure are as unrelated as possible. This tutorial uses a small **simulated** data set that ships with the package.
+GroupBreedR partitions breeding candidates among enclosures (tanks, aviaries, pens, etc.) in which several males and females live together, so that the males and females sharing an enclosure are as unrelated as possible (assuming the goal is to minimise inbreeding) This tutorial uses a small **simulated** data set that ships with the package.
 
 ## 1. What you need
 
