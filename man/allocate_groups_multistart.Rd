@@ -14,12 +14,13 @@ allocate_groups_multistart(
   ...,
   n_restarts = 5,
   seeds = NULL,
-  n_cores = 1
+  n_cores = 1,
+  progress = interactive()
 )
 }
 \arguments{
-\item{grm}{Symmetric numeric matrix of pairwise genomic relatedness
-(coancestry), with \code{dimnames} matching individual IDs used in
+\item{grm}{Symmetric numeric matrix of pairwise genomic relatedness,
+with \code{dimnames} matching individual IDs used in
 \code{assignment}, \code{sex}, and (if supplied) \code{skew}.}
 
 \item{sex}{Named character vector, \code{"M"}/\code{"F"}, aligned to \code{grm} IDs.}
@@ -28,10 +29,7 @@ allocate_groups_multistart(
 
 \item{target_n}{Target individuals per group (\code{N_bar}). Either a single
 value (recycled to every group) or a per-group vector — unnamed (one
-entry per group, in \code{group_ids} order) or named by group id. Real
-facilities rarely have uniform tank capacity (e.g. two 8-slot tanks plus
-one 16-slot tank for a pure lineage) — use a per-group vector for that,
-a scalar for the common case of identical tanks.}
+entry per group, in \code{group_ids} order) or named by group id.}
 
 \item{target_male, target_female}{Target male/female counts per group.
 Same scalar-or-per-group-vector rules as \code{target_n}.}
@@ -43,15 +41,20 @@ Same scalar-or-per-group-vector rules as \code{target_n}.}
 \item{seeds}{Optional integer vector of length \code{n_restarts}. Defaults to
 \code{seq_len(n_restarts)} for reproducibility without having to specify seeds.}
 
-\item{n_cores}{Number of restarts to run concurrently (default \code{1}, i.e.
-serial -- unchanged from prior behaviour). Each restart is a fully
+\item{n_cores}{Number of restarts to run concurrently (default \code{1}). Each restart is a fully
 independent search seeded from \code{seeds[i]} (see \code{\link[=allocate_groups]{allocate_groups()}}'s own
 \code{if (!is.null(seed)) set.seed(seed)}), so restarts share no RNG state and
 running them across processes changes nothing about the result -- only
 the wall-clock time. Implemented via \code{parallel::mclapply()} (forking,
-base R, no extra dependency), so it has no effect on Windows, where
-\code{mclapply()} silently falls back to serial execution. Capped internally
-at \code{n_restarts} -- more cores than restarts buys nothing.}
+base R, no extra dependency), so on Windows the restarts run
+serially. Capped internally
+at \code{n_restarts}.}
+
+\item{progress}{Whether to show a progress bar that advances as restarts
+finish. Defaults to \code{interactive()}, so scripts and rendered documents
+stay silent. With \code{n_cores > 1} the restarts run in batches of \code{n_cores}
+and the bar moves after each batch, so it shows nothing within a batch.
+It never changes the result.}
 }
 \value{
 The single best result from \code{\link[=allocate_groups]{allocate_groups()}} (lowest \code{energy}),
@@ -60,14 +63,13 @@ for inspecting how much restarts varied.
 }
 \description{
 Simulated annealing is not guaranteed to find the global optimum from a
-single run; independent restarts with different seeds and taking the
-best result is standard practice for this class of problem (used for
-exactly this reason in the real multi-tank allocation this package's
-constraint model is validated against).
+single run. We recommend independent restarts with different seeds and taking the
+best result for this class of problem .
 }
 \examples{
 set.seed(1)
 sim <- simulate_candidates(n = 20, n_groups = 4)
+sim$sex[] <- rep(c("M", "F"), times = c(8, 12)) # enough for 2 + 3 per group
 result <- allocate_groups_multistart(
   grm = sim$grm, sex = sim$sex,
   n_groups = 4, target_n = 5, target_male = 2, target_female = 3,
