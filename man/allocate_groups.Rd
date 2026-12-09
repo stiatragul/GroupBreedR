@@ -32,8 +32,8 @@ allocate_groups(
 )
 }
 \arguments{
-\item{grm}{Symmetric numeric matrix of pairwise genomic relatedness
-(coancestry), with \code{dimnames} matching individual IDs used in
+\item{grm}{Symmetric numeric matrix of pairwise genomic relatedness,
+with \code{dimnames} matching individual IDs used in
 \code{assignment}, \code{sex}, and (if supplied) \code{skew}.}
 
 \item{sex}{Named character vector, \code{"M"}/\code{"F"}, aligned to \code{grm} IDs.}
@@ -42,10 +42,7 @@ allocate_groups(
 
 \item{target_n}{Target individuals per group (\code{N_bar}). Either a single
 value (recycled to every group) or a per-group vector — unnamed (one
-entry per group, in \code{group_ids} order) or named by group id. Real
-facilities rarely have uniform tank capacity (e.g. two 8-slot tanks plus
-one 16-slot tank for a pure lineage) — use a per-group vector for that,
-a scalar for the common case of identical tanks.}
+entry per group, in \code{group_ids} order) or named by group id.}
 
 \item{target_male, target_female}{Target male/female counts per group.
 Same scalar-or-per-group-vector rules as \code{target_n}.}
@@ -69,17 +66,13 @@ Individuals not present in the list are eligible for every group.
 \code{NULL} (default): everyone eligible everywhere.}
 
 \item{initial_assignment}{Optional named vector (same IDs as \code{grm}, values
-in \verb{1..n_groups} or \code{NA}) to start the search from, instead of a random
-or constrained-random start. Use this to warm-start from a known good
-allocation — most usefully the status quo, so the search answers "which
-changes to the current arrangement are worth making?" rather than
-"what would you do from nothing?". That distinction matters whenever a
-move has a real-world cost (see \code{transfer_cost}): from a random start,
-almost every individual begins already displaced, and swap moves undo
-that far too slowly for a transfer penalty to express itself. Validated
-against every hard constraint before use, and an error if it violates
-one — a warm start that is not itself reachable would defeat the
-invariant that the search only ever visits valid states.}
+in \verb{1..n_groups} or \code{NA}) to start the search from instead of a random
+start. Use it to ask which changes to a current arrangement are worth
+making, especially with \code{transfer_cost}: from a random start almost
+everyone begins displaced. It must satisfy every hard constraint, or the
+function errors. It does not cap the number of changes: at the default
+\code{init_temp = 1} the search can drift far from it, so lower \code{init_temp}
+(e.g. \code{0.01}, depending on the scale of \code{grm}) to stay close.}
 
 \item{institution}{Optional named character vector giving each
 individual's \emph{current} institution/site, used with \code{group_institution}
@@ -104,8 +97,7 @@ unless \code{institution} is also supplied.}
 \item{skew}{Optional named numeric vector of male reproductive dominance
 weights (e.g. from observed breeding-bias data). When supplied, males'
 contribution to a group's mean relatedness is weighted by this score
-instead of treated as equal, per the skew-weighted coancestry term in
-the feasibility notes. Defaults to equal weighting (\code{NULL}).}
+instead of treated as equal. Defaults to equal weighting (\code{NULL}).}
 
 \item{relatedness_pairs}{Which pairs within a group count toward the
 relatedness cost. \code{"cross_sex"} (default) counts only male-female pairs
@@ -115,52 +107,24 @@ risk. \code{"all"} counts every pair regardless of sex, for reuse of this
 function outside a breeding-group context.}
 
 \item{cohesion_sex}{Which sex or sexes the \code{w_cohesion} term rewards
-kin-clustering in. \code{"M"} (default) is the meaningful case for a rotation
-scheme, because males hold nest sites and it is the \emph{sire} family that a
-tank carries across years. \code{"F"} clusters the female side instead (e.g.
-where maternity within a group cannot be resolved). Pass \code{c("M", "F")}
-to reward \strong{both at once}: the term then adds each group's mean
-male-male \emph{and} mean female-female relatedness, pushing the search
-toward tanks that are an internally-related male unit plus an
-internally-related female unit — while \code{w_relatedness} still drives the
-two units to be minimally related \emph{to each other}, so a manager can
-treat them as swappable single-sex units for rotation. A single
-\code{w_cohesion} scalar weights the two sides equally; a per-sex weight is
-not yet available.}
+kin-clustering in: \code{"M"} (default), \code{"F"}, or \code{c("M", "F")} for both.
+With both, the term adds each group's mean male-male and mean
+female-female relatedness, and one \code{w_cohesion} weights the two sides
+equally.}
 
 \item{weights}{Named list of weighting scalars: \code{w_relatedness},
 \code{w_sex_ratio}, \code{w_size}, \code{w_transfer}, \code{w_cohesion}. Unset names fall
 back to \code{\link[=default_weights]{default_weights()}}. \code{w_size} weights the squared deviation of
-each group's headcount from its \code{target_n}. (\code{w_density}, the name used
-before 2026-11-05, is still accepted as a deprecated alias for
-\code{w_size} and gives a warning.)
+each group's headcount from its \code{target_n}.
 
-\code{w_cohesion} is a \strong{reward, not a penalty}, and is the one term whose
-sign runs the other way: it subtracts the summed mean within-group
-same-sex (see \code{cohesion_sex}) relatedness from the energy, so a higher
-value pushes the search toward groups whose males are close kin. That
-sounds backwards for an inbreeding-avoidance tool and is not — it serves
-a different objective from the relatedness term, on a different
-timescale:
-\itemize{
-\item \code{w_relatedness} acts on \strong{male-female} pairs and controls the
-inbreeding of \emph{this cohort's offspring}. Always minimize it.
-\item \code{w_cohesion} acts on \strong{male-male} pairs, which produce no offspring
-and so carry no inbreeding risk at all. What they carry is \emph{scheme
-coherence}: if a group's males are one family, the group remains a
-stable sire-family unit as individual males rotate in and out between
-seasons, which is what makes a traditional Maximal Avoidance of
-Inbreeding rotation well-defined. Scramble the families and the
-rotation loses its meaning even though no single year looks worse.
-}
-
-Defaults to \code{0}, i.e. off — with \code{relatedness_pairs = "cross_sex"} the
-energy is otherwise entirely blind to male-male structure, so an
-unconstrained search will erode family coherence for free while
-optimizing something else. Set it when a facility runs a rotation scheme
-it wants preserved. The two objectives are not strongly opposed in
-practice — which family meets which females is still free — so a modest
-weight typically buys back most of the coherence for little relatedness.}
+\code{w_cohesion} is a \strong{reward}: it subtracts the summed
+mean same-sex relatedness within groups (see \code{cohesion_sex}) from the
+energy, so a higher value pushes the search toward groups whose members
+of that sex are close kin. We assume same-sex pairs do not produce offspring, so
+this does not affect inbreeding; \code{w_relatedness} still governs that.
+With \code{relatedness_pairs = "cross_sex"} the
+energy is otherwise blind to same-sex structure, and the search will
+erode it unless \code{w_cohesion} is set. The default is \code{0} (off).}
 
 \item{allow_unallocated}{If \code{TRUE}, candidates may be left unassigned
 (\code{NA}) when population size does not divide evenly, when capacity is
@@ -204,10 +168,8 @@ Partitions genotyped candidates into \code{n_groups} discrete breeding groups
 (tanks, enclosures, or institutions) so as to minimize the composite
 \code{\link[=energy_function]{energy_function()}} cost: low intra-group genomic relatedness, groups
 close to the target sex ratio, and groups close to the target size.
-Unlike threshold-filtering tools (e.g. SWINGER), infeasible \emph{soft}
-constraint combinations degrade to a high-cost-but-returned solution
-rather than an abort — the trade-off is visible in \code{components} rather
-than a null result. Hard constraints (\code{capacity}, \code{min_diff_mf}/
+When a combination of soft constraints cannot all be met, the search still
+returns a solution, and the trade-off is visible in \code{components}. Hard constraints (\code{capacity}, \code{min_diff_mf}/
 \code{max_diff_mf}, \code{eligible_groups}), if used, are enforced structurally
 instead: every state the search visits satisfies them exactly, by
 construction (see Details).
@@ -217,9 +179,18 @@ By default (no hard-constraint arguments set) this is a plain swap-based
 SA over uniform groups — the lean path, unchanged from a simple
 allocation with no special facility structure. Setting any of
 \code{capacity}, \code{min_diff_mf}/\code{max_diff_mf}, or \code{eligible_groups} switches to
-a constrained mode modeled on a real multi-tank allocation run in
-practice (uneven tank sizes, lineage-restricted tanks, hard sex-ratio
-floors/ceilings).
+a constrained mode.
+
+\strong{Search moves.} Each iteration proposes one change. The basic move swaps
+two individuals between groups, which leaves group sizes unchanged. With
+\code{allow_unallocated = TRUE} an individual may also join, leave, or be
+exchanged with the unallocated pool. With \code{allow_unallocated = FALSE} and
+spare room (no \code{capacity}, or total capacity above the number of
+candidates) one individual may also move to another group, so group sizes
+can approach \code{target_n}. Keep \code{w_size} above zero in that case: relatedness
+alone rewards emptying a group. Exact sex bounds
+(\code{min_diff_mf} equal to \code{max_diff_mf}) forbid every single-individual move,
+so under them group sizes cannot change this way.
 
 \strong{Hard constraints and reachability.} A proposed swap is only accepted
 if \emph{both} affected groups satisfy \code{capacity} and the \code{min_diff_mf}/
@@ -238,6 +209,7 @@ intermediate invalid state to fix it. Loosen the bounds or check
 \examples{
 set.seed(1)
 sim <- simulate_candidates(n = 24, n_groups = 4)
+sim$sex[] <- rep(c("M", "F"), each = 12) # 12 of each, so 3 + 3 per group is possible
 result <- allocate_groups(
   grm = sim$grm, sex = sim$sex,
   n_groups = 4, target_n = 6, target_male = 3, target_female = 3,

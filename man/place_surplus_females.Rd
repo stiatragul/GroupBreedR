@@ -41,21 +41,16 @@ throughput cap, not a concurrent-occupancy one — see Details. \code{NULL}
 \item{target_female}{Per-group target number of females (already-placed
 plus newly assigned) that the spread penalty pulls toward. Scalar, or a
 named vector per group. Defaults to an even spread of all females across
-all groups with resident males — the right default when crowding
-depresses reproductive success, which is the usual case. Set it per-group
-when groups differ in the female load they can support.}
+all groups with resident males. Set it per group when groups differ in
+the number of females they can support.}
 
 \item{w_spread}{Weight on the squared deviation from \code{target_female},
-relative to relatedness. Any non-negative number; default \code{1}. Note the
-two terms are on very different scales: a squared count deviation is
-order 1 while relatedness marginals are order 0.01, so the default
-strongly prioritizes even spread and uses kinship to break ties among
-near-equally-balanced options. That matches the biology (a crowded or
-empty tank costs more than a slightly worse pairing) but it \emph{is} a value
-judgement. The useful exploration range is roughly \code{0} to \code{1} — much
-above 1 the spread penalty dominates so completely that kinship stops
-mattering. See "Choosing w_spread" below for what the low end is good
-for.}
+relative to relatedness. Any non-negative number; default \code{1}. The two
+terms are on very different scales (a squared count deviation is order 1,
+relatedness marginals order 0.01), so the default prioritizes even spread
+and uses kinship to break ties between similarly balanced options. The
+useful range is roughly \code{0} to \code{1}; far above 1 kinship stops mattering.
+See "Spreading females out" for what the low end is for.}
 
 \item{allocation}{Optional \code{\link[=allocate_groups]{allocate_groups()}} result to derive \code{males}
 and \code{placed_females} from, instead of supplying them directly. Requires
@@ -83,104 +78,63 @@ any female that could not be placed within \code{capacity_female}.}
 }
 }
 \description{
-Answers a different question from \code{\link[=allocate_groups]{allocate_groups()}}, and one that comes up
-constantly in practice: the males are already in their tanks holding nest
-sites, some females are already placed, and you have leftover females to
-distribute. Where should each one go?
+Places extra females into groups whose males are already fixed: the males
+are established in their enclosures and will not be moved, some females are
+already placed, and more remain to be distributed. This is an easier problem
+than \code{\link[=allocate_groups]{allocate_groups()}}, so it has its own function:
 }
 \details{
-This is deliberately \emph{not} a re-run of \code{\link[=allocate_groups]{allocate_groups()}}. Three things
-make it an easier problem, and the easier problem is worth solving
-directly:
 \itemize{
-\item \strong{The male roster is fixed.} Males set up and defend nest sites, so in a
-real facility they are not moved once established. That turns group
-composition from a free variable into a constant.
-\item \strong{Female-female pairs do not count.} Under the default
-\code{relatedness_pairs = "cross_sex"} scoring (two females cannot produce
-offspring together), a female's genomic contribution to a group depends
-\emph{only} on that group's males. So placing one female does not change what
-any other female is worth anywhere — the search does not have to consider
-them jointly the way \code{\link[=allocate_groups]{allocate_groups()}}'s swap moves do.
-\item \strong{Waves are invisible to the genetics.} Where females are introduced in
-batches and removed after laying — Taronga Zoo's SCF model, where ~8
-resident males meet ~10 females at a time but many more across a season —
-every resident male still meets every female, because no male leaves. The
-season's realised male-female pair set is exactly the full cross product
-of the group's roster, so scoring the accumulated roster as one flat set
-is correct and no temporal model is needed. What waves \emph{do} change is
-capacity: see \code{capacity_female}, which is a season-throughput cap, not a
-concurrent-occupancy one.
+\item \strong{The male roster is fixed}, so group composition is a constant rather
+than something to search over.
+\item \strong{Female-female pairs do not count} under the default
+\code{relatedness_pairs = "cross_sex"}. A female's cost depends only on her
+group's males, so females can be scored independently of one another.
+\item \strong{Introducing females in waves does not change the genetics.} If
+females enter a group in batches while its males stay, every male still
+meets every female, so scoring the accumulated roster as one set is
+correct. Waves only affect capacity: \code{capacity_female} is then a cap on
+the season's total, not on the number present at once.
 }
 }
-\section{What the score means}{
-\code{marginal} is the change in the group's mean cross-sex relatedness if this
-female joins it — the quantity \code{\link[=energy_function]{energy_function()}} would actually add to
-its relatedness term. It is the number to rank on. Because
-\code{\link[=energy_function]{energy_function()}} divides by \code{n_male * n_female}, a group's existing size
-and sex split change how much energy a given amount of kinship converts
-into, so ranking on raw kinship alone mis-orders groups against each other.
+\section{What the scores mean}{
+\code{marginal} is the change in the group's mean male-female relatedness if
+this female joins it, which is what \code{\link[=energy_function]{energy_function()}} would add to its
+relatedness term. Rank on it. Raw kinship mis-orders groups, because the
+mean divides by \code{n_male * n_female}, so a group's size and sex split change
+how much a given kinship costs.
 
-\code{mean_relatedness} is that female's plain mean relatedness to the group's
-males. It does not drive the ranking, but it is the interpretable number:
-on an EMIBD9-style scale 0 is unrelated, 0.125 half-sibs, 0.25 full-sibs.
-Report it; rank on \code{marginal}.
-
-Minimizing relatedness \emph{by itself} does not spread females out — it
-concentrates them. Because a group's relatedness is a mean over its
-male-female pairs, a group with no females contributes exactly zero, so
-emptying groups is rewarded: on a 13-group test this packed 7 groups to
-capacity and left 6 completely empty. That is the same artefact that makes
-single-sex groups score 0 in \code{\link[=energy_function]{energy_function()}}, and it is biologically
-backwards — crowding depresses reproductive success, and an empty tank is a
-wasted breeding opportunity, not a good outcome.
-
-So the objective is relatedness \strong{plus} a squared penalty on deviation
-from \code{target_female}, exactly mirroring how \code{\link[=energy_function]{energy_function()}}'s sex-ratio
-term works. \code{w_spread} sets the trade-off.
+\code{mean_relatedness} is her plain mean relatedness to the group's males. It
+does not drive the ranking but is easier to interpret: on an EMIBD9-style
+scale 0 is unrelated, 0.125 half-sibs and 0.25 full-sibs. Report it, but
+rank on \code{marginal}.
 }
 
-\section{Choosing w_spread}{
-The concentrating behaviour above is a defect \emph{only} when you want females
-spread out. Turned down deliberately it answers a different and legitimate
-question: \strong{how few groups could hold these animals, and which groupings
-are genetically best if we consolidate?} A facility deciding how many
-tanks to commission, or how many to run this season, can sweep \code{w_spread}
-from 1 down to 0 and read the trade-off between number of groups used and
-the relatedness that results.
+\section{Spreading females out}{
+Minimizing relatedness alone concentrates females, because a group with no
+females contributes exactly 0 (in a 13-group test it filled 7 groups and
+left 6 empty). The objective is therefore relatedness \strong{plus} a squared
+penalty on each group's deviation from \code{target_female}, as in the sex-ratio
+term of \code{\link[=energy_function]{energy_function()}}. \code{w_spread} sets the trade-off.
 
-Two honest limits on that use. First, this function holds the \strong{male roster
-fixed}, so it can only consolidate females — the number of groups you
-actually need is set by where the males go, which is \code{\link[=allocate_groups]{allocate_groups()}}'s
-problem, not this one. Second, the group count that falls out at
-\code{w_spread = 0} is a by-product of capacity and kinship, not the answer to
-an explicit "minimize group count" objective; with \code{capacity_female} set it
-lands near \code{ceiling(n_females / capacity_female)}, and the informative part
-is \emph{which} females share a group, not the count itself.
-
-Do not read a \code{w_spread = 0} relatedness total as "better" than a
-\code{w_spread = 1} one. Groups with no females score exactly 0, so emptying
-groups lowers the total arithmetically — the two numbers are on different
-effective scales, the same way summed per-group relatedness is not
-comparable across allocations with different group counts.
+Lowering \code{w_spread} towards 0 asks a different question: how few groups
+could hold these females, and which groupings are best if they are
+consolidated? Two limits apply. The males are fixed, so only females can be
+consolidated. And the group count at \code{w_spread = 0} is a by-product of
+capacity and kinship (near \code{ceiling(n_females / capacity_female)}), so the
+informative result is which females share a group. Do not compare the
+relatedness total at \code{w_spread = 0} with one at \code{w_spread = 1}: empty groups
+score 0, which lowers the total arithmetically.
 }
 
 \section{How the assignment is chosen}{
-Greedy (repeatedly take the cheapest available female-group pairing on
-relatedness \emph{plus} spread, respecting capacity, recomputing after each
-placement), then a pairwise-swap improvement pass until no swap lowers the
-total. The two stages split the problem cleanly: swapping two already-placed
-females between groups leaves every group's \emph{count} unchanged, so the spread
-penalty is invariant under swaps and the refinement pass optimizes purely on
-kinship. Greedy therefore decides \emph{how many} females each group gets; swaps
-decide \emph{which}.
-
-This is a heuristic, not a proven optimum. Exactly optimal placement \emph{is}
-available once the per-group counts are fixed — the denominators become
-constants, the objective becomes linear, and it reduces to a linear
-assignment problem — so if you supply counts you trust, the swap pass alone
-is solving that problem approximately and converges within a few rounds at
-realistic sizes (tens of females, tens of groups).
+A greedy pass repeatedly takes the cheapest available female-group pairing
+(relatedness plus spread, within capacity), then pairwise swaps improve the
+result until none lowers the total. Swapping placed females leaves each
+group's count unchanged, so greedy decides how many females each group gets
+and the swaps decide which. This is a heuristic, not a proven optimum. Once
+the counts are fixed the problem is a linear assignment problem, which the
+swap pass approximates.
 }
 
 \examples{

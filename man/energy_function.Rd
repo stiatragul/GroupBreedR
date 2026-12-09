@@ -27,29 +27,24 @@ energy_function(
 individual, aligned to \code{grm} row/colnames. \code{NA} marks an individual as
 unallocated (excluded from every group's cost terms).}
 
-\item{grm}{Symmetric numeric matrix of pairwise genomic relatedness
-(coancestry), with \code{dimnames} matching individual IDs used in
+\item{grm}{Symmetric numeric matrix of pairwise genomic relatedness,
+with \code{dimnames} matching individual IDs used in
 \code{assignment}, \code{sex}, and (if supplied) \code{skew}.}
 
 \item{sex}{Named character vector, \code{"M"}/\code{"F"}, aligned to \code{grm} IDs.}
 
 \item{target_n}{Target individuals per group (\code{N_bar}). Either a single
 value (recycled to every group) or a per-group vector — unnamed (one
-entry per group, in \code{group_ids} order) or named by group id. Real
-facilities rarely have uniform tank capacity (e.g. two 8-slot tanks plus
-one 16-slot tank for a pure lineage) — use a per-group vector for that,
-a scalar for the common case of identical tanks.}
+entry per group, in \code{group_ids} order) or named by group id.}
 
 \item{target_male, target_female}{Target male/female counts per group.
 Same scalar-or-per-group-vector rules as \code{target_n}.}
 
-\item{group_ids}{The full set of group labels to cost, including any with
-zero current members (an empty group still costs against its size/
-sex-ratio targets — that's deliberate: an unused tank when
-\code{target_n > 0} is a real facility-utilization cost). Defaults to the
-groups actually present in \code{assignment}, which is fine as long as no
-per-group target vector needs to reference a currently-empty group;
-\code{\link[=allocate_groups]{allocate_groups()}} always passes this explicitly.}
+\item{group_ids}{Group labels to cost. Defaults to the groups present in
+\code{assignment}. List every group explicitly if some may be empty: an empty
+group is still charged against its size and sex-ratio targets, and
+per-group targets are matched to this order. \code{\link[=allocate_groups]{allocate_groups()}} always
+sets it.}
 
 \item{institution}{Optional named character vector giving each
 individual's \emph{current} institution/site, used with \code{group_institution}
@@ -74,8 +69,7 @@ unless \code{institution} is also supplied.}
 \item{skew}{Optional named numeric vector of male reproductive dominance
 weights (e.g. from observed breeding-bias data). When supplied, males'
 contribution to a group's mean relatedness is weighted by this score
-instead of treated as equal, per the skew-weighted coancestry term in
-the feasibility notes. Defaults to equal weighting (\code{NULL}).}
+instead of treated as equal. Defaults to equal weighting (\code{NULL}).}
 
 \item{relatedness_pairs}{Which pairs within a group count toward the
 relatedness cost. \code{"cross_sex"} (default) counts only male-female pairs
@@ -85,69 +79,54 @@ risk. \code{"all"} counts every pair regardless of sex, for reuse of this
 function outside a breeding-group context.}
 
 \item{cohesion_sex}{Which sex or sexes the \code{w_cohesion} term rewards
-kin-clustering in. \code{"M"} (default) is the meaningful case for a rotation
-scheme, because males hold nest sites and it is the \emph{sire} family that a
-tank carries across years. \code{"F"} clusters the female side instead (e.g.
-where maternity within a group cannot be resolved). Pass \code{c("M", "F")}
-to reward \strong{both at once}: the term then adds each group's mean
-male-male \emph{and} mean female-female relatedness, pushing the search
-toward tanks that are an internally-related male unit plus an
-internally-related female unit — while \code{w_relatedness} still drives the
-two units to be minimally related \emph{to each other}, so a manager can
-treat them as swappable single-sex units for rotation. A single
-\code{w_cohesion} scalar weights the two sides equally; a per-sex weight is
-not yet available.}
+kin-clustering in: \code{"M"} (default), \code{"F"}, or \code{c("M", "F")} for both.
+With both, the term adds each group's mean male-male and mean
+female-female relatedness, and one \code{w_cohesion} weights the two sides
+equally.}
 
 \item{weights}{Named list of weighting scalars: \code{w_relatedness},
 \code{w_sex_ratio}, \code{w_size}, \code{w_transfer}, \code{w_cohesion}. Unset names fall
 back to \code{\link[=default_weights]{default_weights()}}. \code{w_size} weights the squared deviation of
-each group's headcount from its \code{target_n}. (\code{w_density}, the name used
-before 2026-11-05, is still accepted as a deprecated alias for
-\code{w_size} and gives a warning.)
+each group's headcount from its \code{target_n}.
 
-\code{w_cohesion} is a \strong{reward, not a penalty}, and is the one term whose
-sign runs the other way: it subtracts the summed mean within-group
-same-sex (see \code{cohesion_sex}) relatedness from the energy, so a higher
-value pushes the search toward groups whose males are close kin. That
-sounds backwards for an inbreeding-avoidance tool and is not — it serves
-a different objective from the relatedness term, on a different
-timescale:
-\itemize{
-\item \code{w_relatedness} acts on \strong{male-female} pairs and controls the
-inbreeding of \emph{this cohort's offspring}. Always minimize it.
-\item \code{w_cohesion} acts on \strong{male-male} pairs, which produce no offspring
-and so carry no inbreeding risk at all. What they carry is \emph{scheme
-coherence}: if a group's males are one family, the group remains a
-stable sire-family unit as individual males rotate in and out between
-seasons, which is what makes a traditional Maximal Avoidance of
-Inbreeding rotation well-defined. Scramble the families and the
-rotation loses its meaning even though no single year looks worse.
-}
-
-Defaults to \code{0}, i.e. off — with \code{relatedness_pairs = "cross_sex"} the
-energy is otherwise entirely blind to male-male structure, so an
-unconstrained search will erode family coherence for free while
-optimizing something else. Set it when a facility runs a rotation scheme
-it wants preserved. The two objectives are not strongly opposed in
-practice — which family meets which females is still free — so a modest
-weight typically buys back most of the coherence for little relatedness.}
+\code{w_cohesion} is a \strong{reward}: it subtracts the summed
+mean same-sex relatedness within groups (see \code{cohesion_sex}) from the
+energy, so a higher value pushes the search toward groups whose members
+of that sex are close kin. We assume same-sex pairs do not produce offspring, so
+this does not affect inbreeding; \code{w_relatedness} still governs that.
+With \code{relatedness_pairs = "cross_sex"} the
+energy is otherwise blind to same-sex structure, and the search will
+erode it unless \code{w_cohesion} is set. The default is \code{0} (off).}
 
 \item{validate}{Whether to re-check \code{grm}'s shape and symmetry. \code{TRUE}
 (default) for direct calls. \code{\link[=allocate_groups]{allocate_groups()}} validates once up front
 and then passes \code{FALSE}, because the symmetry check is \code{O(N^2)} and
-would otherwise dominate the runtime of the annealing loop — at 600
-individuals it costs more per iteration than the energy itself.}
+would otherwise dominate the runtime of the annealing loop.}
 }
 \value{
 A list with the total \code{energy} and its named \code{components}.
 }
 \description{
-Computes the weighted multi-objective cost of a candidate assignment of
-individuals to groups, following the formulation in
-\verb{reference_material/feasibility_gemini_output/01_GroupAllocationProblem.md}:
-\deqn{E = w_1 \sum_k \bar{g}_k + w_2 \sum_k (M_k - M_{target})^2 +
-  w_3 \sum_k (F_k - F_{target})^2 + w_4 \sum_k (N_k - \bar{N})^2 + w_5 \cdot transfers}
+Computes the weighted cost of an assignment of individuals to \eqn{K}
+groups. Lower \deqn{E} is better for minimizing relatedness; \code{\link[=allocate_groups]{allocate_groups()}} minimizes it:
+\deqn{E = w_{rel} \sum_k \bar{g}_k
+  + w_{sex} \sum_k [(M_k - M_k^*)^2 + (F_k - F_k^*)^2]
+  + w_{size} \sum_k (N_k - N_k^*)^2
+  + w_{tr} \sum_i t_i - w_{coh} \sum_k \bar{c}_k}
+where, for group \eqn{k}:
+\itemize{
+\item \eqn{\bar{g}_k} is the mean relatedness among its male-female pairs (or
+all pairs, see \code{relatedness_pairs}), optionally weighted by male \code{skew};
+\item \eqn{M_k}, \eqn{F_k} and \eqn{N_k} are its numbers of males, females
+and individuals, and \eqn{M_k^*}, \eqn{F_k^*}, \eqn{N_k^*} their
+targets (\code{target_male}, \code{target_female}, \code{target_n});
+\item \eqn{t_i} is the \code{transfer_cost} of individual \eqn{i}, summed over
+individuals placed away from their home institution;
+\item \eqn{\bar{c}_k} is the mean relatedness among its same-sex members
+(\code{cohesion_sex}), which is rewarded, hence the minus sign.
+}
 }
 \details{
-Lower is better; \code{\link[=allocate_groups]{allocate_groups()}} minimizes this function.
+The transfer and cohesion weights default to 0, which switches those terms
+off.
 }
