@@ -6,23 +6,25 @@ housing groups (tanks, enclosures, or institutions) that jointly satisfy
 facility capacity, sex-ratio, and group-size constraints while minimizing
 intra-group genomic relatedness.
 
-Developed alongside — but designed to be usable independently of — the
-[cbp-optimiser](https://github.com/keoghlab/cbp-optimiser) research
-compendium, which applies it to Southern and Northern Corroboree Frog
-(*Pseudophryne corroboree* / *P. pengilleyi*) captive breeding data. See that
-repo's `reference_material/` for the full rationale and mathematical
-formulation, and `CLAUDE.md` (repo root) for how this package fits into the
-wider analysis pipeline.
+It was developed for, and tested on, corroboree frog captive breeding
+programmes, and works for any species that breeds in mixed-sex groups.
 
 ## Install
 
 ```r
-# from within a checkout of cbp-optimiser:
-devtools::install("GroupBreedR")
-
-# or for iterative development:
-devtools::load_all("GroupBreedR")
+# install.packages("remotes")
+remotes::install_github("stiatragul/GroupBreedR", build_vignettes = TRUE)
 ```
+
+## Tutorial
+
+```r
+vignette("getting-started", package = "GroupBreedR")
+```
+
+It walks through a complete analysis on a simulated data set included with the
+package (`system.file("extdata", package = "GroupBreedR")`). The source is in
+[vignettes/getting-started.Rmd](vignettes/getting-started.Rmd).
 
 ## Usage
 
@@ -33,6 +35,7 @@ library(GroupBreedR)
 #   grm <- grm_from_genlight(gl)          # wraps dartR.captive::gl.grm()
 # or simulated data for exploration/testing:
 sim <- simulate_candidates(n = 24, n_groups = 4, seed = 1)
+sim$sex[] <- rep(c("M", "F"), each = 12) # 12 of each, so 3 + 3 per group is possible
 
 result <- allocate_groups(
   grm = sim$grm, sex = sim$sex,
