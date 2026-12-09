@@ -4,10 +4,8 @@
 #' (tanks, enclosures, or institutions) so as to minimize the composite
 #' [energy_function()] cost: low intra-group genomic relatedness, groups
 #' close to the target sex ratio, and groups close to the target size.
-#' Unlike threshold-filtering tools (e.g. SWINGER), infeasible *soft*
-#' constraint combinations degrade to a high-cost-but-returned solution
-#' rather than an abort — the trade-off is visible in `components` rather
-#' than a null result. Hard constraints (`capacity`, `min_diff_mf`/
+#' When a combination of soft constraints cannot all be met, the search still
+#' returns a solution, and the trade-off is visible in `components`. Hard constraints (`capacity`, `min_diff_mf`/
 #' `max_diff_mf`, `eligible_groups`), if used, are enforced structurally
 #' instead: every state the search visits satisfies them exactly, by
 #' construction (see Details).
@@ -16,11 +14,20 @@
 #' SA over uniform groups — the lean path, unchanged from a simple
 #' allocation with no special facility structure. Setting any of
 #' `capacity`, `min_diff_mf`/`max_diff_mf`, or `eligible_groups` switches to
-#' a constrained mode modeled on a real multi-tank allocation run in
-#' practice (uneven tank sizes, lineage-restricted tanks, hard sex-ratio
-#' floors/ceilings).
+#' a constrained mode.
 #'
 #' @details
+#' **Search moves.** Each iteration proposes one change. The basic move swaps
+#' two individuals between groups, which leaves group sizes unchanged. With
+#' `allow_unallocated = TRUE` an individual may also join, leave, or be
+#' exchanged with the unallocated pool. With `allow_unallocated = FALSE` and
+#' spare room (no `capacity`, or total capacity above the number of
+#' candidates) one individual may also move to another group, so group sizes
+#' can approach `target_n`. Keep `w_size` above zero in that case: relatedness
+#' alone rewards emptying a group. Exact sex bounds
+#' (`min_diff_mf` equal to `max_diff_mf`) forbid every single-individual move,
+#' so under them group sizes cannot change this way.
+#'
 #' **Hard constraints and reachability.** A proposed swap is only accepted
 #' if *both* affected groups satisfy `capacity` and the `min_diff_mf`/
 #' `max_diff_mf` bounds *after* the swap — there is no "transiently invalid"
@@ -53,17 +60,13 @@
 #'   Individuals not present in the list are eligible for every group.
 #'   `NULL` (default): everyone eligible everywhere.
 #' @param initial_assignment Optional named vector (same IDs as `grm`, values
-#'   in `1..n_groups` or `NA`) to start the search from, instead of a random
-#'   or constrained-random start. Use this to warm-start from a known good
-#'   allocation — most usefully the status quo, so the search answers "which
-#'   changes to the current arrangement are worth making?" rather than
-#'   "what would you do from nothing?". That distinction matters whenever a
-#'   move has a real-world cost (see `transfer_cost`): from a random start,
-#'   almost every individual begins already displaced, and swap moves undo
-#'   that far too slowly for a transfer penalty to express itself. Validated
-#'   against every hard constraint before use, and an error if it violates
-#'   one — a warm start that is not itself reachable would defeat the
-#'   invariant that the search only ever visits valid states.
+#'   in `1..n_groups` or `NA`) to start the search from instead of a random
+#'   start. Use it to ask which changes to a current arrangement are worth
+#'   making, especially with `transfer_cost`: from a random start almost
+#'   everyone begins displaced. It must satisfy every hard constraint, or the
+#'   function errors. It does not cap the number of changes: at the default
+#'   `init_temp = 1` the search can drift far from it, so lower `init_temp`
+#'   (e.g. `0.01`, depending on the scale of `grm`) to stay close.
 #' @param allow_unallocated If `TRUE`, candidates may be left unassigned
 #'   (`NA`) when population size does not divide evenly, when capacity is
 #'   insufficient for the full pool, or when excluding individuals lowers
@@ -98,6 +101,7 @@
 #' @examples
 #' set.seed(1)
 #' sim <- simulate_candidates(n = 24, n_groups = 4)
+#' sim$sex[] <- rep(c("M", "F"), each = 12) # 12 of each, so 3 + 3 per group is possible
 #' result <- allocate_groups(
 #'   grm = sim$grm, sex = sim$sex,
 #'   n_groups = 4, target_n = 6, target_male = 3, target_female = 3,
@@ -139,6 +143,13 @@ allocate_groups <- function(grm,
   if (any(!sex %in% c("M", "F"))) {
     stop("`sex` must be 'M' or 'F' for every individual in `grm`.", call. = FALSE)
   }
+  if (!is.null(transfer_cost) && is.null(institution)) {
+    stop(
+      "`institution` is required when `transfer_cost` is supplied: without each ",
+      "individual's home site no assignment can be identified as a transfer.",
+      call. = FALSE
+    )
+  }
   if (!is.null(seed)) set.seed(seed)
 
   must_allocate <- if (is.null(must_allocate)) character(0) else unique(as.character(must_allocate))
@@ -156,6 +167,21 @@ allocate_groups <- function(grm,
   group_ids_chr <- as.character(group_seq)
   capacity_g <- if (is.null(capacity)) NULL else resolve_per_group(capacity, group_ids_chr)
   min_diff_mf_g <- if (is.null(min_diff_mf)) NULL else resolve_per_group(min_diff_mf, group_ids_chr)
+
+  # Sex targets are soft, so a pool with too few of one sex would otherwise
+  # miss them without any message.
+  needed <- c(
+    M = sum(resolve_per_group(target_male, group_ids_chr)),
+    F = sum(resolve_per_group(target_female, group_ids_chr))
+  )
+  available <- c(M = sum(sex == "M"), F = sum(sex == "F"))
+  for (s in names(needed)[needed > available]) {
+    warning(sprintf(
+      "Sex-ratio targets need %g '%s' across all groups but only %d are available; some groups will fall short.",
+      needed[[s]], s, available[[s]]
+    ), call. = FALSE)
+  }
+
   max_diff_mf_g <- if (is.null(max_diff_mf)) NULL else resolve_per_group(max_diff_mf, group_ids_chr)
   hard_constrained <- !is.null(capacity_g) || !is.null(min_diff_mf_g) || !is.null(max_diff_mf_g) || !is.null(eligible_groups)
 
@@ -195,6 +221,12 @@ allocate_groups <- function(grm,
     )
   }
 
+  # One individual can change group only when everyone must stay placed and
+  # there is spare room. Otherwise the move is never proposed and no random
+  # number is drawn for it.
+  can_relocate <- !allow_unallocated && n_groups > 1 &&
+    (is.null(capacity_g) || sum(capacity_g) > length(ids))
+
   current <- cost(assignment)
   best_assignment <- assignment
   best <- current
@@ -202,7 +234,12 @@ allocate_groups <- function(grm,
   temp <- init_temp
 
   for (i in seq_len(n_iter)) {
-    proposal <- if (hard_constrained) {
+    proposal <- if (can_relocate && stats::runif(1) < 0.2) {
+      propose_relocation(
+        assignment, n_groups, sex,
+        capacity_g, min_diff_mf_g, max_diff_mf_g, eligible_groups
+      )
+    } else if (hard_constrained) {
       propose_move_constrained(
         assignment, n_groups, allow_unallocated, sex,
         capacity_g, min_diff_mf_g, max_diff_mf_g, eligible_groups
@@ -243,10 +280,8 @@ allocate_groups <- function(grm,
 #' Run [allocate_groups()] from multiple random starts, keep the best
 #'
 #' Simulated annealing is not guaranteed to find the global optimum from a
-#' single run; independent restarts with different seeds and taking the
-#' best result is standard practice for this class of problem (used for
-#' exactly this reason in the real multi-tank allocation this package's
-#' constraint model is validated against).
+#' single run. We recommend independent restarts with different seeds and taking the
+#' best result for this class of problem .
 #'
 #' @inheritParams allocate_groups
 #' @param n_restarts Number of independent runs.
@@ -257,19 +292,24 @@ allocate_groups <- function(grm,
 #' @return The single best result from [allocate_groups()] (lowest `energy`),
 #'   with an added `$all_energies` element (numeric vector, one per restart)
 #'   for inspecting how much restarts varied.
-#' @param n_cores Number of restarts to run concurrently (default `1`, i.e.
-#'   serial -- unchanged from prior behaviour). Each restart is a fully
+#' @param n_cores Number of restarts to run concurrently (default `1`). Each restart is a fully
 #'   independent search seeded from `seeds[i]` (see [allocate_groups()]'s own
 #'   `if (!is.null(seed)) set.seed(seed)`), so restarts share no RNG state and
 #'   running them across processes changes nothing about the result -- only
 #'   the wall-clock time. Implemented via `parallel::mclapply()` (forking,
-#'   base R, no extra dependency), so it has no effect on Windows, where
-#'   `mclapply()` silently falls back to serial execution. Capped internally
-#'   at `n_restarts` -- more cores than restarts buys nothing.
+#'   base R, no extra dependency), so on Windows the restarts run
+#'   serially. Capped internally
+#'   at `n_restarts`.
+#' @param progress Whether to show a progress bar that advances as restarts
+#'   finish. Defaults to `interactive()`, so scripts and rendered documents
+#'   stay silent. With `n_cores > 1` the restarts run in batches of `n_cores`
+#'   and the bar moves after each batch, so it shows nothing within a batch.
+#'   It never changes the result.
 #' @export
 #' @examples
 #' set.seed(1)
 #' sim <- simulate_candidates(n = 20, n_groups = 4)
+#' sim$sex[] <- rep(c("M", "F"), times = c(8, 12)) # enough for 2 + 3 per group
 #' result <- allocate_groups_multistart(
 #'   grm = sim$grm, sex = sim$sex,
 #'   n_groups = 4, target_n = 5, target_male = 2, target_female = 3,
@@ -285,7 +325,8 @@ allocate_groups <- function(grm,
 #' )
 #' identical(result$all_energies, result_parallel$all_energies)
 allocate_groups_multistart <- function(grm, sex, n_groups, target_n, target_male, target_female,
-                                        ..., n_restarts = 5, seeds = NULL, n_cores = 1) {
+                                        ..., n_restarts = 5, seeds = NULL, n_cores = 1,
+                                        progress = interactive()) {
   if (is.null(seeds)) seeds <- seq_len(n_restarts)
   stopifnot(length(seeds) == n_restarts)
 
@@ -297,10 +338,25 @@ allocate_groups_multistart <- function(grm, sex, n_groups, target_n, target_male
     )
   }
 
-  runs <- if (n_cores > 1) {
-    parallel::mclapply(seeds, run_one, mc.cores = min(n_cores, n_restarts))
-  } else {
-    lapply(seeds, run_one)
+  # mclapply() errors on Windows when mc.cores > 1, so run serially there.
+  n_workers <- if (n_cores > 1 && .Platform$OS.type != "windows") min(n_cores, n_restarts) else 1
+
+  # Restarts are independent, so running them in batches of `n_workers` gives
+  # the same results as one big call; batches only give the progress bar
+  # somewhere to update.
+  pb <- if (progress) utils::txtProgressBar(min = 0, max = n_restarts, style = 3)
+  if (!is.null(pb)) on.exit(close(pb), add = TRUE)
+
+  runs <- vector("list", n_restarts)
+  done <- 0
+  for (idx in split(seq_len(n_restarts), ceiling(seq_len(n_restarts) / n_workers))) {
+    runs[idx] <- if (n_workers > 1) {
+      parallel::mclapply(seeds[idx], run_one, mc.cores = length(idx))
+    } else {
+      lapply(seeds[idx], run_one)
+    }
+    done <- done + length(idx)
+    if (!is.null(pb)) utils::setTxtProgressBar(pb, done)
   }
 
   energies <- vapply(runs, function(r) r$energy, numeric(1))
@@ -416,6 +472,33 @@ propose_move <- function(assignment, n_groups, allow_unallocated) {
   assignment[i] <- assignment[j]
   assignment[j] <- tmp
   assignment
+}
+
+#' Propose moving one individual to a different group
+#'
+#' Used only when every candidate must be placed and there is spare room.
+#' Returns NULL if the move would break eligibility, capacity, or
+#' min_diff_mf/max_diff_mf in either affected group.
+#' @keywords internal
+propose_relocation <- function(assignment, n_groups, sex,
+                               capacity_g, min_diff_mf_g, max_diff_mf_g, eligible_groups) {
+  i <- sample.int(length(assignment), 1)
+  from <- assignment[[i]]
+  others <- seq_len(n_groups)[-from]
+  to <- others[sample.int(length(others), 1)]
+  if (!is_eligible(names(assignment)[i], to, eligible_groups)) {
+    return(NULL)
+  }
+
+  trial <- assignment
+  trial[i] <- to
+  for (g in c(from, to)) {
+    members <- names(trial)[!is.na(trial) & trial == g]
+    if (!group_valid(members, as.character(g), sex, capacity_g, min_diff_mf_g, max_diff_mf_g)) {
+      return(NULL)
+    }
+  }
+  trial
 }
 
 #' Is a single group's membership valid under the configured hard constraints?

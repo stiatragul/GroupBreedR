@@ -1,104 +1,60 @@
 #' Score and place surplus females into established breeding groups
 #'
-#' Answers a different question from [allocate_groups()], and one that comes up
-#' constantly in practice: the males are already in their tanks holding nest
-#' sites, some females are already placed, and you have leftover females to
-#' distribute. Where should each one go?
+#' Places extra females into groups whose males are already fixed: the males
+#' are established in their enclosures and will not be moved, some females are
+#' already placed, and more remain to be distributed. This is an easier problem
+#' than [allocate_groups()], so it has its own function:
 #'
-#' This is deliberately *not* a re-run of [allocate_groups()]. Three things
-#' make it an easier problem, and the easier problem is worth solving
-#' directly:
+#' * **The male roster is fixed**, so group composition is a constant rather
+#'   than something to search over.
+#' * **Female-female pairs do not count** under the default
+#'   `relatedness_pairs = "cross_sex"`. A female's cost depends only on her
+#'   group's males, so females can be scored independently of one another.
+#' * **Introducing females in waves does not change the genetics.** If
+#'   females enter a group in batches while its males stay, every male still
+#'   meets every female, so scoring the accumulated roster as one set is
+#'   correct. Waves only affect capacity: `capacity_female` is then a cap on
+#'   the season's total, not on the number present at once.
 #'
-#' * **The male roster is fixed.** Males set up and defend nest sites, so in a
-#'   real facility they are not moved once established. That turns group
-#'   composition from a free variable into a constant.
-#' * **Female-female pairs do not count.** Under the default
-#'   `relatedness_pairs = "cross_sex"` scoring (two females cannot produce
-#'   offspring together), a female's genomic contribution to a group depends
-#'   *only* on that group's males. So placing one female does not change what
-#'   any other female is worth anywhere — the search does not have to consider
-#'   them jointly the way [allocate_groups()]'s swap moves do.
-#' * **Waves are invisible to the genetics.** Where females are introduced in
-#'   batches and removed after laying — Taronga Zoo's SCF model, where ~8
-#'   resident males meet ~10 females at a time but many more across a season —
-#'   every resident male still meets every female, because no male leaves. The
-#'   season's realised male-female pair set is exactly the full cross product
-#'   of the group's roster, so scoring the accumulated roster as one flat set
-#'   is correct and no temporal model is needed. What waves *do* change is
-#'   capacity: see `capacity_female`, which is a season-throughput cap, not a
-#'   concurrent-occupancy one.
+#' # What the scores mean
 #'
-#' # What the score means
+#' `marginal` is the change in the group's mean male-female relatedness if
+#' this female joins it, which is what [energy_function()] would add to its
+#' relatedness term. Rank on it. Raw kinship mis-orders groups, because the
+#' mean divides by `n_male * n_female`, so a group's size and sex split change
+#' how much a given kinship costs.
 #'
-#' `marginal` is the change in the group's mean cross-sex relatedness if this
-#' female joins it — the quantity [energy_function()] would actually add to
-#' its relatedness term. It is the number to rank on. Because
-#' [energy_function()] divides by `n_male * n_female`, a group's existing size
-#' and sex split change how much energy a given amount of kinship converts
-#' into, so ranking on raw kinship alone mis-orders groups against each other.
+#' `mean_relatedness` is her plain mean relatedness to the group's males. It
+#' does not drive the ranking but is easier to interpret: on an EMIBD9-style
+#' scale 0 is unrelated, 0.125 half-sibs and 0.25 full-sibs. Report it, but
+#' rank on `marginal`.
 #'
-#' `mean_relatedness` is that female's plain mean relatedness to the group's
-#' males. It does not drive the ranking, but it is the interpretable number:
-#' on an EMIBD9-style scale 0 is unrelated, 0.125 half-sibs, 0.25 full-sibs.
-#' Report it; rank on `marginal`.
+#' # Spreading females out
 #'
-# # Why kinship alone is not the objective
+#' Minimizing relatedness alone concentrates females, because a group with no
+#' females contributes exactly 0 (in a 13-group test it filled 7 groups and
+#' left 6 empty). The objective is therefore relatedness **plus** a squared
+#' penalty on each group's deviation from `target_female`, as in the sex-ratio
+#' term of [energy_function()]. `w_spread` sets the trade-off.
 #'
-#' Minimizing relatedness *by itself* does not spread females out — it
-#' concentrates them. Because a group's relatedness is a mean over its
-#' male-female pairs, a group with no females contributes exactly zero, so
-#' emptying groups is rewarded: on a 13-group test this packed 7 groups to
-#' capacity and left 6 completely empty. That is the same artefact that makes
-#' single-sex groups score 0 in [energy_function()], and it is biologically
-#' backwards — crowding depresses reproductive success, and an empty tank is a
-#' wasted breeding opportunity, not a good outcome.
-#'
-#' So the objective is relatedness **plus** a squared penalty on deviation
-#' from `target_female`, exactly mirroring how [energy_function()]'s sex-ratio
-#' term works. `w_spread` sets the trade-off.
-#'
-#' # Choosing w_spread
-#'
-#' The concentrating behaviour above is a defect *only* when you want females
-#' spread out. Turned down deliberately it answers a different and legitimate
-#' question: **how few groups could hold these animals, and which groupings
-#' are genetically best if we consolidate?** A facility deciding how many
-#' tanks to commission, or how many to run this season, can sweep `w_spread`
-#' from 1 down to 0 and read the trade-off between number of groups used and
-#' the relatedness that results.
-#'
-#' Two honest limits on that use. First, this function holds the **male roster
-#' fixed**, so it can only consolidate females — the number of groups you
-#' actually need is set by where the males go, which is [allocate_groups()]'s
-#' problem, not this one. Second, the group count that falls out at
-#' `w_spread = 0` is a by-product of capacity and kinship, not the answer to
-#' an explicit "minimize group count" objective; with `capacity_female` set it
-#' lands near `ceiling(n_females / capacity_female)`, and the informative part
-#' is *which* females share a group, not the count itself.
-#'
-#' Do not read a `w_spread = 0` relatedness total as "better" than a
-#' `w_spread = 1` one. Groups with no females score exactly 0, so emptying
-#' groups lowers the total arithmetically — the two numbers are on different
-#' effective scales, the same way summed per-group relatedness is not
-#' comparable across allocations with different group counts.
+#' Lowering `w_spread` towards 0 asks a different question: how few groups
+#' could hold these females, and which groupings are best if they are
+#' consolidated? Two limits apply. The males are fixed, so only females can be
+#' consolidated. And the group count at `w_spread = 0` is a by-product of
+#' capacity and kinship (near `ceiling(n_females / capacity_female)`), so the
+#' informative result is which females share a group. Do not compare the
+#' relatedness total at `w_spread = 0` with one at `w_spread = 1`: empty groups
+#' score 0, which lowers the total arithmetically.
 #'
 #' # How the assignment is chosen
 #'
-#' Greedy (repeatedly take the cheapest available female-group pairing on
-#' relatedness *plus* spread, respecting capacity, recomputing after each
-#' placement), then a pairwise-swap improvement pass until no swap lowers the
-#' total. The two stages split the problem cleanly: swapping two already-placed
-#' females between groups leaves every group's *count* unchanged, so the spread
-#' penalty is invariant under swaps and the refinement pass optimizes purely on
-#' kinship. Greedy therefore decides *how many* females each group gets; swaps
-#' decide *which*.
-#'
-#' This is a heuristic, not a proven optimum. Exactly optimal placement *is*
-#' available once the per-group counts are fixed — the denominators become
-#' constants, the objective becomes linear, and it reduces to a linear
-#' assignment problem — so if you supply counts you trust, the swap pass alone
-#' is solving that problem approximately and converges within a few rounds at
-#' realistic sizes (tens of females, tens of groups).
+#' A greedy pass repeatedly takes the cheapest available female-group pairing
+#' (relatedness plus spread, within capacity), then pairwise swaps improve the
+#' result until none lowers the total. Swapping placed females leaves each
+#' group's count unchanged, so greedy decides how many females each group gets
+#' and the swaps decide which. This is a heuristic, not a proven optimum. Once
+#' the counts are fixed the problem is a linear assignment problem, which the
+#' swap pass approximates.
 #'
 #' @param grm Symmetric, ID-named genomic relationship matrix covering at
 #'   least every male, every already-placed female, and every surplus female.
@@ -118,20 +74,15 @@
 #' @param target_female Per-group target number of females (already-placed
 #'   plus newly assigned) that the spread penalty pulls toward. Scalar, or a
 #'   named vector per group. Defaults to an even spread of all females across
-#'   all groups with resident males — the right default when crowding
-#'   depresses reproductive success, which is the usual case. Set it per-group
-#'   when groups differ in the female load they can support.
+#'   all groups with resident males. Set it per group when groups differ in
+#'   the number of females they can support.
 #' @param w_spread Weight on the squared deviation from `target_female`,
-#'   relative to relatedness. Any non-negative number; default `1`. Note the
-#'   two terms are on very different scales: a squared count deviation is
-#'   order 1 while relatedness marginals are order 0.01, so the default
-#'   strongly prioritizes even spread and uses kinship to break ties among
-#'   near-equally-balanced options. That matches the biology (a crowded or
-#'   empty tank costs more than a slightly worse pairing) but it *is* a value
-#'   judgement. The useful exploration range is roughly `0` to `1` — much
-#'   above 1 the spread penalty dominates so completely that kinship stops
-#'   mattering. See "Choosing w_spread" below for what the low end is good
-#'   for.
+#'   relative to relatedness. Any non-negative number; default `1`. The two
+#'   terms are on very different scales (a squared count deviation is order 1,
+#'   relatedness marginals order 0.01), so the default prioritizes even spread
+#'   and uses kinship to break ties between similarly balanced options. The
+#'   useful range is roughly `0` to `1`; far above 1 kinship stops mattering.
+#'   See "Spreading females out" for what the low end is for.
 #' @param allocation Optional [allocate_groups()] result to derive `males`
 #'   and `placed_females` from, instead of supplying them directly. Requires
 #'   `sex` so the assignment can be split by sex.
