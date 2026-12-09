@@ -64,9 +64,8 @@ grm_from_genlight <- function(gl, ...) {
 #'   within-sex relatedness among members of `cohesion_sex`. Reported
 #'   separately from `mean_relatedness` because they measure opposite things
 #'   — `mean_relatedness` is inbreeding risk over pairs that can reproduce
-#'   and should be low; `mean_cohesion` is rotation-scheme coherence over
-#'   pairs that cannot, and a facility running a Maximal Avoidance of
-#'   Inbreeding scheme wants it *high*. See [energy_function()]'s
+#'   and should be low; `mean_cohesion` is kin clustering among same-sex
+#'   pairs that cannot, and is rewarded (higher is more clustered). See [energy_function()]'s
 #'   `w_cohesion`. Requires `grm`. Default `FALSE`.
 #' @param cohesion_sex Which sex `mean_cohesion` is computed over; `"M"` by
 #'   default. Pass `c("M", "F")` to report the two-sided value (mean
