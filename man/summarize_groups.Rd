@@ -36,9 +36,8 @@ run. See \code{\link[=energy_function]{energy_function()}}.}
 within-sex relatedness among members of \code{cohesion_sex}. Reported
 separately from \code{mean_relatedness} because they measure opposite things
 — \code{mean_relatedness} is inbreeding risk over pairs that can reproduce
-and should be low; \code{mean_cohesion} is rotation-scheme coherence over
-pairs that cannot, and a facility running a Maximal Avoidance of
-Inbreeding scheme wants it \emph{high}. See \code{\link[=energy_function]{energy_function()}}'s
+and should be low; \code{mean_cohesion} is kin clustering among same-sex
+pairs that cannot, and is rewarded (higher is more clustered). See \code{\link[=energy_function]{energy_function()}}'s
 \code{w_cohesion}. Requires \code{grm}. Default \code{FALSE}.}
 
 \item{cohesion_sex}{Which sex \code{mean_cohesion} is computed over; \code{"M"} by
