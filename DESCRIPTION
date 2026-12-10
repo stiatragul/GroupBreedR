@@ -14,7 +14,7 @@ Description: Partitions genotyped captive-breeding candidates into discrete
     converge. Accepts a plain genomic relationship matrix as input (e.g.
     from dartR.captive::gl.grm()) so it has no hard dependency on dartR or
     genlight objects.
-License: MIT + file LICENSE
+License: GPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends:
