@@ -1,5 +1,5 @@
 Package: GroupBreedR
-Title: Simulated Annealing Group Allocation for Ex Situ Captive Breeding Programs
+Title: Simulated Annealing Group Allocation for Captive Breeding Programs
 Version: 0.0.0.9000
 Authors@R: c(
     person("Sarin", "Tiatragul", role = c("aut", "cre"), email = "sarin.tiatragul@anu.edu.au", comment = "")

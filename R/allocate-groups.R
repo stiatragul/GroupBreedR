@@ -338,7 +338,7 @@ allocate_groups_multistart <- function(grm, sex, n_groups, target_n, target_male
     )
   }
 
-  # mclapply() errors on Windows when mc.cores > 1, so run serially there.
+  # mclapply() only works on Unix-like systems. On Windows when mc.cores > 1, it will revert to serial execution.
   n_workers <- if (n_cores > 1 && .Platform$OS.type != "windows") min(n_cores, n_restarts) else 1
 
   # Restarts are independent, so running them in batches of `n_workers` gives
@@ -369,7 +369,7 @@ allocate_groups_multistart <- function(grm, sex, n_groups, target_n, target_male
 #'
 #' The search can only move between valid states, so an invalid warm start
 #' would leave groups permanently broken. Rejecting it up front, with the
-#' specific reason, beats silently annealing from an unreachable position.
+#' specific reason instead of silently annealing from an unreachable position.
 #' @keywords internal
 validate_initial_assignment <- function(initial_assignment, ids, n_groups, allow_unallocated, sex,
                                          capacity_g, min_diff_mf_g, max_diff_mf_g, eligible_groups,
@@ -708,14 +708,12 @@ propose_move_constrained <- function(assignment, n_groups, allow_unallocated, se
   # capacity, so a benched individual could otherwise only enter via a
   # two-step uphill detour (remove one, then add one) — and exact
   # min_diff_mf/max_diff_mf bounds forbid the intermediate state outright, so
-  # the detour is not merely slow but impossible. init_assignment_constrained()'s
+  # the detour is impossible. init_assignment_constrained()'s
   # repair pass has always carried this move for exactly the same reason.
   #
   # It is also the ONLY move that exists when n_groups == 1, because the
   # placed<->placed swap below needs two DIFFERENT groups to exchange between
-  # (it returns NULL when gi == gj). Before this branch existed, a
-  # single-group hard-constrained run had an empty neighbourhood and returned
-  # its random initial assignment unchanged — silently, since nothing errors.
+  # (it returns NULL when gi == gj). 
   unplaced <- ids[is.na(assignment)]
   if (allow_unallocated && length(unplaced) > 0 && stats::runif(1) < 0.5) {
     if (is.na(assignment[i])) {
