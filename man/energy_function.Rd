@@ -130,3 +130,11 @@ individuals placed away from their home institution;
 The transfer and cohesion weights default to 0, which switches those terms
 off.
 }
+\examples{
+sim <- simulate_candidates(n = 12, n_groups = 3, seed = 1)
+assignment <- setNames(rep(1:3, times = 4), rownames(sim$grm))
+energy_function(
+  assignment, grm = sim$grm, sex = sim$sex,
+  target_n = 4, target_male = 2, target_female = 2
+)
+}

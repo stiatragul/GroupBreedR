@@ -77,11 +77,11 @@ result <- allocate_groups_multistart(
 )
 result$all_energies
 
-# Same result, restarts spread across up to 3 processes:
+# Same result, restarts spread across 2 processes:
 result_parallel <- allocate_groups_multistart(
   grm = sim$grm, sex = sim$sex,
   n_groups = 4, target_n = 5, target_male = 2, target_female = 3,
-  n_iter = 500, n_restarts = 3, n_cores = 3
+  n_iter = 500, n_restarts = 3, n_cores = 2
 )
 identical(result$all_energies, result_parallel$all_energies)
 }

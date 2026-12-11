@@ -18,3 +18,8 @@ a penalty.
 \description{
 Default energy-function weights
 }
+\examples{
+weights <- default_weights()
+weights$w_cohesion <- 0.25 # also reward kin among same-sex group members
+str(weights)
+}

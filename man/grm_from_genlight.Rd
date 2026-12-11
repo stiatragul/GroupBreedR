@@ -22,3 +22,13 @@ separate from the core allocator so \code{GroupBreedR} has no hard dependency
 on dartR — use this if you already have a genlight object, or call
 \code{dartR.captive::gl.grm()} yourself and pass the matrix directly.
 }
+\examples{
+\dontshow{if (requireNamespace("dartR.captive", quietly = TRUE) && requireNamespace("adegenet", quietly = TRUE) && requireNamespace("rrBLUP", quietly = TRUE) && requireNamespace("gplots", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+# Simulated SNPs for 12 individuals; use your own genlight object here
+gl <- adegenet::glSim(n.ind = 12, n.snp.nonstruc = 200, ploidy = 2,
+                      parallel = FALSE)
+adegenet::indNames(gl) <- paste0("ind_", 1:12)
+grm <- grm_from_genlight(gl, plotheatmap = FALSE, verbose = 0)
+dim(grm)
+\dontshow{\}) # examplesIf}
+}

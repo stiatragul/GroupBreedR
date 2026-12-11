@@ -53,3 +53,13 @@ A data frame with one row per group: \code{group}, \code{n}, \code{n_male},
 \description{
 Summarize a group allocation
 }
+\examples{
+sim <- simulate_candidates(n = 12, n_groups = 3, seed = 1)
+sim$sex[] <- rep(c("M", "F"), each = 6)
+result <- allocate_groups(
+  grm = sim$grm, sex = sim$sex,
+  n_groups = 3, target_n = 4, target_male = 2, target_female = 2,
+  n_iter = 500, seed = 1
+)
+summarize_groups(result, sim$sex, grm = sim$grm)
+}
