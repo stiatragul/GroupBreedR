@@ -1,6 +1,6 @@
 Package: GroupBreedR
-Title: Simulated Annealing Group Allocation for Captive Breeding Programs
-Version: 0.0.0.9000
+Title: Group Allocation for Captive Breeding by Simulated Annealing
+Version: 0.1.0
 Authors@R: c(
     person("Sarin", "Tiatragul", role = c("aut", "cre"), email = "sarin.tiatragul@anu.edu.au", comment = "")
   )
@@ -8,12 +8,14 @@ Description: Partitions genotyped captive-breeding candidates into discrete
     multi-male/multi-female housing groups (tanks, enclosures, or
     institutions) that jointly satisfy facility capacity, sex-ratio, and
     group-size constraints while minimizing intra-group genomic relatedness.
-    Implemented as a metaheuristic (simulated annealing) alternative to
-    threshold-filtering tools such as SWINGER, designed to scale to
+    The search uses simulated annealing, following Kirkpatrick et al. (1983)
+    <doi:10.1126/science.220.4598.671>, as an alternative to
+    threshold-filtering tools such as 'SWINGER' by Sandoval-Castillo et al.
+    (2017) <doi:10.1111/1755-0998.12609>, and is designed to scale to
     populations and constraint sets where threshold filtering fails to
-    converge. Accepts a plain genomic relationship matrix as input (e.g.
-    from dartR.captive::gl.grm()) so it has no hard dependency on dartR or
-    genlight objects.
+    converge. Accepts a plain genomic relationship matrix as input (for
+    example from gl.grm() in 'dartR.captive'), so it has no hard dependency
+    on 'dartR' or 'genlight' objects.
 License: GPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
@@ -25,9 +27,12 @@ Imports:
     utils
 Suggests:
     testthat (>= 3.0.0),
+    adegenet,
     dartR.captive,
+    gplots,
     knitr,
-    rmarkdown
+    rmarkdown,
+    rrBLUP
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 URL: https://github.com/stiatragul/GroupBreedR
