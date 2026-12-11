@@ -7,9 +7,10 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
-```
+
+
+<!-- Edit getting-started.Rmd.orig, not getting-started.Rmd, then run
+     Rscript data-raw/precompute_vignette.R from the package root. -->
 
 GroupBreedR partitions breeding candidates among enclosures (tanks, aviaries, pens, etc.) in which several males and females live together, so that the males and females sharing an enclosure are as unrelated as possible (assuming the goal is to minimise inbreeding) This tutorial uses a small **simulated** data set that ships with the package.
 
@@ -27,7 +28,8 @@ GroupBreedR cannot work out an individual's sex so we recommend leaving out indi
 
 ## 2. Load your data
 
-```{r load}
+
+``` r
 library(GroupBreedR)
 
 example_file <- function(x) {
@@ -44,14 +46,27 @@ enclosures <- read.csv(example_file("example_enclosures.csv"))
 sex <- setNames(candidates$sex, candidates$id)
 
 dim(grm)
+#> [1] 72 72
 table(candidates$institution, candidates$sex)
+#>        
+#>          F  M
+#>   Zoo_A 18 18
+#>   Zoo_B 18 18
 enclosures
+#>   enclosure institution capacity target_male target_female
+#> 1        A1       Zoo_A       12           5             5
+#> 2        A2       Zoo_A       12           5             5
+#> 3        A3       Zoo_A       12           5             5
+#> 4        B1       Zoo_B       12           5             5
+#> 5        B2       Zoo_B       12           5             5
+#> 6        B3       Zoo_B       12           5             5
 ```
 
 For your own data, replace `example_file(...)` with the path to your file.
 Check that the IDs match before going further:
 
-```{r check-ids}
+
+``` r
 stopifnot(setequal(rownames(grm), candidates$id), all(sex %in% c("M", "F")))
 ```
 
@@ -67,7 +82,8 @@ default, which is rarely enough for real data. This tutorial uses 20,000
 iterations for a quick demo. Increase iteration when making decisions for real applications (for example
 `n_iter = 200000`).
 
-```{r basic}
+
+``` r
 args <- list(
   grm = grm, sex = sex,
   n_groups = nrow(enclosures),
@@ -88,32 +104,58 @@ On macOS and Linux, add `n_cores = 5` to run the five searches in parallel.
 
 `assignment` gives each individual's enclosure number. `NA` means unallocated.
 
-```{r assignment}
+
+``` r
 head(fit$assignment)
+#> ind_001 ind_002 ind_003 ind_004 ind_005 ind_006 
+#>      NA       3       4      NA       4       1
 table(fit$assignment, useNA = "ifany")
+#> 
+#>    1    2    3    4    5    6 <NA> 
+#>   10   10   10   10   10   10   12
 ```
 
 `summarize_groups()` gives one row per enclosure. `mean_relatedness` is the
 average over that enclosure's male-female pairs: lower is better.
 
-```{r summary}
+
+``` r
 summarize_groups(fit, sex, grm = grm)
+#>   group  n n_male n_female mean_relatedness
+#> 1     1 10      5        5         0.025796
+#> 2     2 10      5        5         0.025184
+#> 3     3 10      5        5         0.021560
+#> 4     4 10      5        5         0.017684
+#> 5     5 10      5        5         0.023228
+#> 6     6 10      5        5         0.019920
 ```
 
 `components` shows what made up the final score. A non-zero `sex_ratio` or
 `size` value means some enclosure misses its target.
 
-```{r components}
+
+``` r
 fit$components
+#> relatedness   sex_ratio        size    transfer    cohesion 
+#>    0.133372    0.000000    0.000000    0.000000    0.000000
 fit$all_energies   # one score per restart; large differences suggest more iterations
+#> [1] 0.133372 0.146364 0.139764 0.145676 0.158976
 ```
 
 Export a list to spreadsheet:
 
-```{r export}
+
+``` r
 allocation <- candidates[, c("id", "sex", "institution")]
 allocation$enclosure <- enclosures$enclosure[fit$assignment[allocation$id]]
 head(allocation)
+#>        id sex institution enclosure
+#> 1 ind_001   F       Zoo_A      <NA>
+#> 2 ind_002   M       Zoo_A        A3
+#> 3 ind_003   F       Zoo_A        B1
+#> 4 ind_004   M       Zoo_A      <NA>
+#> 5 ind_005   F       Zoo_A        B1
+#> 6 ind_006   M       Zoo_A        A1
 
 write.csv(allocation, file.path(tempdir(), "allocation.csv"), row.names = FALSE)
 ```
@@ -137,7 +179,8 @@ Here enclosures hold at most 12, males minus females stays between -2 and 2,
 one individual is restricted to enclosures 1 to 3, and four individuals
 (including that one) must be placed.
 
-```{r constraints}
+
+``` r
 keep <- candidates$id[1:4]
 eligible <- list(ind_004 = 1:3)
 
@@ -149,7 +192,16 @@ fit_rules <- do.call(allocate_groups_multistart, c(args, list(
 )))
 
 fit_rules$assignment[keep]
+#> ind_001 ind_002 ind_003 ind_004 
+#>       3       4       3       1
 summarize_groups(fit_rules, sex, grm = grm)
+#>   group  n n_male n_female mean_relatedness
+#> 1     1 10      5        5         0.026996
+#> 2     2 10      5        5         0.012268
+#> 3     3 10      5        5         0.023776
+#> 4     4 10      5        5         0.027136
+#> 5     5 10      5        5         0.019248
+#> 6     6 10      5        5         0.030840
 ```
 
 If the rules cannot all be met, the function stops with an error, or warns when
@@ -172,7 +224,8 @@ change at first, which scrambles the allocation you gave it. A small value such
 as 0.01 keeps the search close to your starting point. The right value depends
 on the scale of your relatedness matrix, so check the number of changes.
 
-```{r warm-start}
+
+``` r
 died <- names(fit_rules$assignment)[which(!is.na(fit_rules$assignment))][10:12]
 alive <- setdiff(candidates$id, died)
 
@@ -189,7 +242,15 @@ fit_update <- do.call(allocate_groups_multistart, c(args_now, list(
 changed <- !mapply(identical, unname(fit_update$assignment),
                    unname(fit_rules$assignment[alive]))
 sum(changed)
+#> [1] 26
 summarize_groups(fit_update, args_now$sex, grm = args_now$grm)
+#>   group  n n_male n_female mean_relatedness
+#> 1     1 10      5        5         0.030292
+#> 2     2 10      5        5         0.016712
+#> 3     3 10      5        5         0.017504
+#> 4     4 10      5        5         0.021328
+#> 5     5 10      5        5         0.022256
+#> 6     6 10      5        5         0.023604
 ```
 
 A warm start does not by itself limit the number of moves. Check how many the
@@ -202,12 +263,20 @@ new allocation asks for, and decide whether the gain justifies them.
 In some cases, the reproductive success of males is highly skewed. If a few males father most offspring, give each male a score (here, last
 season's egg count). Their relatives are then kept further from them.
 
-```{r skew}
+
+``` r
 scored <- candidates[!is.na(candidates$eggs), ]
 skew <- setNames(scored$eggs, scored$id)
 
 fit_skew <- do.call(allocate_groups_multistart, c(args, list(skew = skew)))
 summarize_groups(fit_skew, sex, grm = grm, skew = skew)
+#>   group  n n_male n_female mean_relatedness
+#> 1     1 10      5        5       0.02468800
+#> 2     2 10      5        5       0.02466687
+#> 3     3 10      5        5       0.01553780
+#> 4     4 10      5        5       0.02593022
+#> 5     5 10      5        5       0.01754000
+#> 6     6 10      5        5       0.01901473
 ```
 
 Leave males with no record out of `skew` rather than giving them zero. They
@@ -219,7 +288,8 @@ then count as an average male in their enclosure.
 (or females, with `cohesion_sex = "F"`). This allows groups of males and females to be managed as a single unit, which idea of a sire- or dam-units common in some breeding programmes. The search will try to keep related males together. The offspring from the group can later be managed
 as one family unit without genotyping.
 
-```{r cohesion}
+
+``` r
 fit_coh <- do.call(allocate_groups_multistart, c(args, list(
   weights = list(w_cohesion = 0.25), cohesion_sex = "M"
 )))
@@ -229,6 +299,9 @@ compare <- function(x) {
   c(male_female = mean(s$mean_relatedness), male_male = mean(s$mean_cohesion))
 }
 rbind(without = compare(fit), with = compare(fit_coh))
+#>         male_female male_male
+#> without  0.02222867 0.1082317
+#> with     0.02873400 0.2384117
 ```
 
 We recommend trying several weights and choose the trade-off that suits your programme.
@@ -245,7 +318,8 @@ weight above zero.
 First allocate each institution's animals to its own enclosures, using
 `eligible_groups`:
 
-```{r within}
+
+``` r
 home <- setNames(candidates$institution, candidates$id)
 own_enclosures <- lapply(home, function(h) which(enclosures$institution == h))
 
@@ -257,7 +331,8 @@ fit_within <- do.call(allocate_groups_multistart, c(args, list(
 
 Then start from that allocation and allow moves at a price:
 
-```{r transfer}
+
+``` r
 transfers <- function(w) {
   x <- do.call(allocate_groups_multistart, c(args, list(
     capacity = enclosures$capacity,
@@ -277,6 +352,10 @@ transfers <- function(w) {
 }
 
 do.call(rbind, lapply(c(0.02, 0.005, 0), transfers))
+#>   w_transfer moves male_female
+#> 1      0.020     0  0.03294733
+#> 2      0.005     8  0.02458867
+#> 3      0.000    29  0.02235267
 ```
 
 A higher `w_transfer` means a move must reduce relatedness more to be worth
