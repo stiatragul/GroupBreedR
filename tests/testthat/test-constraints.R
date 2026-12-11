@@ -161,7 +161,7 @@ test_that("allocate_groups_multistart gives identical results serial vs. paralle
   )
 
   serial <- do.call(allocate_groups_multistart, c(args, list(n_cores = 1)))
-  parallel_run <- do.call(allocate_groups_multistart, c(args, list(n_cores = 4)))
+  parallel_run <- do.call(allocate_groups_multistart, c(args, list(n_cores = 2)))
 
   expect_identical(serial$all_energies, parallel_run$all_energies)
   expect_identical(serial$assignment, parallel_run$assignment)

@@ -90,6 +90,13 @@
 #' @return A list with the total `energy` and its named `components`.
 #' @export
 #' @importFrom utils modifyList
+#' @examples
+#' sim <- simulate_candidates(n = 12, n_groups = 3, seed = 1)
+#' assignment <- setNames(rep(1:3, times = 4), rownames(sim$grm))
+#' energy_function(
+#'   assignment, grm = sim$grm, sex = sim$sex,
+#'   target_n = 4, target_male = 2, target_female = 2
+#' )
 energy_function <- function(assignment,
                              grm,
                              sex,
@@ -185,6 +192,10 @@ energy_function <- function(assignment,
 #'   for what each does and, for `w_cohesion`, why it is a reward rather than
 #'   a penalty.
 #' @export
+#' @examples
+#' weights <- default_weights()
+#' weights$w_cohesion <- 0.25 # also reward kin among same-sex group members
+#' str(weights)
 default_weights <- function() {
   list(
     w_relatedness = 1, w_sex_ratio = 1, w_size = 1,
@@ -215,7 +226,7 @@ normalise_weights <- function(weights) {
 #'   (must match `length(group_ids)`, taken in that order) or named by group id.
 #' @param group_ids_chr Character vector of group ids to resolve against.
 #' @return A numeric vector named by `group_ids_chr`.
-#' @keywords internal
+#' @noRd
 resolve_per_group <- function(x, group_ids_chr) {
   if (length(x) == 1) {
     return(stats::setNames(rep(x, length(group_ids_chr)), group_ids_chr))
@@ -242,7 +253,7 @@ resolve_per_group <- function(x, group_ids_chr) {
 #' @param relatedness_pairs `"cross_sex"` or `"all"` (see [energy_function()]).
 #' @return A single numeric value; `0` for groups with no scoreable pairs
 #'   (fewer than 2 members for `"all"`; no male or no female for `"cross_sex"`).
-#' @keywords internal
+#' @noRd
 mean_group_relatedness <- function(members, grm, sex, skew = NULL, relatedness_pairs = "cross_sex") {
   if (relatedness_pairs == "cross_sex") {
     males <- members[sex[members] == "M"]
@@ -298,21 +309,21 @@ mean_group_relatedness <- function(members, grm, sex, skew = NULL, relatedness_p
 #' Mean within-group relatedness among members of one sex
 #'
 #' Backs [energy_function()]'s `w_cohesion` term. Deliberately separate from
-#' [mean_group_relatedness()]: that function measures *inbreeding risk* over
+#' `mean_group_relatedness()`: that function measures *inbreeding risk* over
 #' pairs that can reproduce, this one measures *family coherence* over pairs
 #' that cannot. They point in opposite directions and must not be merged.
 #'
 #' Returns 0 for a group with fewer than two members of `cohesion_sex`, so a
 #' group that has been emptied of that sex is scored as having no cohesion
 #' rather than erroring — the same convention
-#' [mean_group_relatedness()] uses for a group with no cross-sex pairs.
+#' `mean_group_relatedness()` uses for a group with no cross-sex pairs.
 #'
 #' `cohesion_sex` may be a length-2 vector `c("M", "F")`, in which case the
 #' return value is the **sum** of the group's mean male-male and mean
 #' female-female relatedness — the two-sided cohesion reward (an
 #' internally-related male unit plus an internally-related female unit). The
 #' two sexes' pair sets are disjoint, and disjoint from the male-female
-#' pairs that [mean_group_relatedness()] scores, so the terms do not
+#' pairs that `mean_group_relatedness()` scores, so the terms do not
 #' double-count.
 #'
 #' @param members Character vector of individual IDs in the group.
@@ -321,7 +332,7 @@ mean_group_relatedness <- function(members, grm, sex, skew = NULL, relatedness_p
 #' @param cohesion_sex `"M"`, `"F"`, or `c("M", "F")` for both.
 #' @return Scalar: mean relatedness over same-sex pairs within the group,
 #'   summed over the requested sex(es).
-#' @keywords internal
+#' @noRd
 mean_same_sex_relatedness <- function(members, grm, sex, cohesion_sex = "M") {
   total <- 0
   for (s in cohesion_sex) {

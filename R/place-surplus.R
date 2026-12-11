@@ -396,7 +396,7 @@ place_surplus_females <- function(grm,
 }
 
 #' Split an allocate_groups() result into per-sex id -> group vectors
-#' @keywords internal
+#' @noRd
 allocation_rosters <- function(allocation, sex) {
   if (is.null(allocation$assignment)) {
     stop("`allocation` does not look like an allocate_groups() result (no $assignment).", call. = FALSE)
@@ -412,7 +412,7 @@ allocation_rosters <- function(allocation, sex) {
 }
 
 #' Resolve a scalar-or-per-group female capacity to a named vector
-#' @keywords internal
+#' @noRd
 resolve_female_capacity <- function(capacity_female, groups) {
   if (is.null(capacity_female)) {
     return(stats::setNames(rep(Inf, length(groups)), groups))

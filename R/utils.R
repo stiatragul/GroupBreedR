@@ -3,7 +3,7 @@
 #' @param grm Candidate matrix to check.
 #' @return Invisibly `TRUE`; called for its side effect of erroring on an
 #'   invalid matrix.
-#' @keywords internal
+#' @noRd
 validate_grm <- function(grm) {
   if (!is.matrix(grm) || !is.numeric(grm)) {
     stop("`grm` must be a numeric matrix.", call. = FALSE)
@@ -36,9 +36,22 @@ validate_grm <- function(grm) {
 #' @return A symmetric, ID-named numeric matrix suitable for
 #'   [allocate_groups()] and [energy_function()].
 #' @export
+#' @examplesIf requireNamespace("dartR.captive", quietly = TRUE) && requireNamespace("adegenet", quietly = TRUE) && requireNamespace("rrBLUP", quietly = TRUE) && requireNamespace("gplots", quietly = TRUE)
+#' # Simulated SNPs for 12 individuals; use your own genlight object here
+#' gl <- adegenet::glSim(n.ind = 12, n.snp.nonstruc = 200, ploidy = 2,
+#'                       parallel = FALSE)
+#' adegenet::indNames(gl) <- paste0("ind_", 1:12)
+#' grm <- grm_from_genlight(gl, plotheatmap = FALSE, verbose = 0)
+#' dim(grm)
 grm_from_genlight <- function(gl, ...) {
   if (!requireNamespace("dartR.captive", quietly = TRUE)) {
     stop("grm_from_genlight() requires the dartR.captive package.", call. = FALSE)
+  }
+  # gl.grm() also needs these, which installing dartR.captive does not guarantee
+  for (pkg in c("rrBLUP", "gplots")) {
+    if (!requireNamespace(pkg, quietly = TRUE)) {
+      stop("grm_from_genlight() requires the ", pkg, " package.", call. = FALSE)
+    }
   }
   grm <- dartR.captive::gl.grm(gl, ...)
   grm <- as.matrix(grm)
@@ -75,6 +88,15 @@ grm_from_genlight <- function(gl, ...) {
 #'   `n_female`, `mean_relatedness` if `grm` was supplied, and
 #'   `mean_cohesion` if `cohesion = TRUE`.
 #' @export
+#' @examples
+#' sim <- simulate_candidates(n = 12, n_groups = 3, seed = 1)
+#' sim$sex[] <- rep(c("M", "F"), each = 6)
+#' result <- allocate_groups(
+#'   grm = sim$grm, sex = sim$sex,
+#'   n_groups = 3, target_n = 4, target_male = 2, target_female = 2,
+#'   n_iter = 500, seed = 1
+#' )
+#' summarize_groups(result, sim$sex, grm = sim$grm)
 summarize_groups <- function(result, sex, grm = NULL,
                              relatedness_pairs = c("cross_sex", "all"),
                              skew = NULL,

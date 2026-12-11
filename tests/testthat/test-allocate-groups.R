@@ -131,6 +131,6 @@ test_that("allocate_groups_multistart progress bar is optional and never changes
   expect_identical(shown$all_energies, quiet$all_energies)
   expect_identical(utils::capture.output(invisible(run(progress = FALSE))), character(0))
   # batches of n_cores give the same answer as serial
-  out2 <- utils::capture.output(batched <- run(progress = TRUE, n_cores = 3))
+  out2 <- utils::capture.output(batched <- run(progress = TRUE, n_cores = 2))
   expect_identical(batched$all_energies, quiet$all_energies)
 })

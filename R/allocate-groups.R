@@ -317,11 +317,11 @@ allocate_groups <- function(grm,
 #' )
 #' result$all_energies
 #'
-#' # Same result, restarts spread across up to 3 processes:
+#' # Same result, restarts spread across 2 processes:
 #' result_parallel <- allocate_groups_multistart(
 #'   grm = sim$grm, sex = sim$sex,
 #'   n_groups = 4, target_n = 5, target_male = 2, target_female = 3,
-#'   n_iter = 500, n_restarts = 3, n_cores = 3
+#'   n_iter = 500, n_restarts = 3, n_cores = 2
 #' )
 #' identical(result$all_energies, result_parallel$all_energies)
 allocate_groups_multistart <- function(grm, sex, n_groups, target_n, target_male, target_female,
@@ -370,7 +370,7 @@ allocate_groups_multistart <- function(grm, sex, n_groups, target_n, target_male
 #' The search can only move between valid states, so an invalid warm start
 #' would leave groups permanently broken. Rejecting it up front, with the
 #' specific reason instead of silently annealing from an unreachable position.
-#' @keywords internal
+#' @noRd
 validate_initial_assignment <- function(initial_assignment, ids, n_groups, allow_unallocated, sex,
                                          capacity_g, min_diff_mf_g, max_diff_mf_g, eligible_groups,
                                          must_allocate = character(0)) {
@@ -434,7 +434,7 @@ validate_initial_assignment <- function(initial_assignment, ids, n_groups, allow
   a
 }
 
-#' @keywords internal
+#' @noRd
 init_assignment <- function(ids, n_groups, allow_unallocated, must_allocate = character(0)) {
   n <- length(ids)
   # must-allocate ids first, so they fall in the placed (non-NA) prefix below
@@ -452,7 +452,7 @@ init_assignment <- function(ids, n_groups, allow_unallocated, must_allocate = ch
   stats::setNames(labels, ordered_ids)[ids]
 }
 
-#' @keywords internal
+#' @noRd
 propose_move <- function(assignment, n_groups, allow_unallocated) {
   ids <- names(assignment)
   i <- sample(ids, 1)
@@ -479,7 +479,7 @@ propose_move <- function(assignment, n_groups, allow_unallocated) {
 #' Used only when every candidate must be placed and there is spare room.
 #' Returns NULL if the move would break eligibility, capacity, or
 #' min_diff_mf/max_diff_mf in either affected group.
-#' @keywords internal
+#' @noRd
 propose_relocation <- function(assignment, n_groups, sex,
                                capacity_g, min_diff_mf_g, max_diff_mf_g, eligible_groups) {
   i <- sample.int(length(assignment), 1)
@@ -502,7 +502,7 @@ propose_relocation <- function(assignment, n_groups, sex,
 }
 
 #' Is a single group's membership valid under the configured hard constraints?
-#' @keywords internal
+#' @noRd
 group_valid <- function(members, group_chr, sex, capacity_g, min_diff_mf_g, max_diff_mf_g) {
   if (!is.null(capacity_g) && length(members) > capacity_g[[group_chr]]) {
     return(FALSE)
@@ -520,7 +520,7 @@ group_valid <- function(members, group_chr, sex, capacity_g, min_diff_mf_g, max_
 }
 
 #' Is `id` allowed in `group` under `eligible_groups`?
-#' @keywords internal
+#' @noRd
 is_eligible <- function(id, group, eligible_groups) {
   if (is.null(eligible_groups)) {
     return(TRUE)
@@ -536,7 +536,7 @@ is_eligible <- function(id, group, eligible_groups) {
 #' and hard capacity, then a best-effort local-search repair pass for
 #' min_diff_mf/max_diff_mf. See [allocate_groups()] Details for why the
 #' initial state must already be valid.
-#' @keywords internal
+#' @noRd
 init_assignment_constrained <- function(ids, n_groups, allow_unallocated, sex,
                                          capacity_g, min_diff_mf_g, max_diff_mf_g, eligible_groups,
                                          must_allocate = character(0),
@@ -670,7 +670,7 @@ init_assignment_constrained <- function(ids, n_groups, allow_unallocated, sex,
 #' Propose a hard-constraint-respecting move: reject (return NULL) rather
 #' than produce a proposal that violates eligibility, capacity, or
 #' min_diff_mf/max_diff_mf in either affected group.
-#' @keywords internal
+#' @noRd
 propose_move_constrained <- function(assignment, n_groups, allow_unallocated, sex,
                                       capacity_g, min_diff_mf_g, max_diff_mf_g, eligible_groups) {
   ids <- names(assignment)
