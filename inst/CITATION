@@ -1,0 +1,16 @@
+citHeader("To cite GroupBreedR in publications, please use:")
+
+bibentry(
+  bibtype = "Article",
+  title = paste(
+    "GroupBreedR: using simulated annealing to optimise group allocation",
+    "in captive breeding programmes"
+  ),
+  author = c(
+    person("Sarin", "Tiatragul"),
+    person(c("J.", "Scott"), "Keogh")
+  ),
+  journal = "bioRxiv",
+  year = "2026",
+  doi = "10.64898/2026.12.10.773058"
+)
