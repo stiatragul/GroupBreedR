@@ -49,6 +49,14 @@ summarize_groups(result, sim$sex)
 `grm` only needs to be a symmetric, ID-named numeric matrix — no `genlight`
 or dartR dependency is required unless you use `grm_from_genlight()`.
 
+## Citation
+
+Tiatragul, S. and Keogh, J. S. (2026). GroupBreedR: using simulated annealing
+to optimise group allocation in captive breeding programmes. *bioRxiv*.
+<https://doi.org/10.64898/2026.12.10.773058>
+
+In R, `citation("GroupBreedR")` gives the same reference.
+
 ## Development
 
 ```r
