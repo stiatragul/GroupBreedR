@@ -2,13 +2,14 @@ Package: GroupBreedR
 Title: Group Allocation for Captive Breeding by Simulated Annealing
 Version: 0.1.0
 Authors@R: c(
-    person("Sarin", "Tiatragul", role = c("aut", "cre"), email = "sarin.tiatragul@anu.edu.au", comment = "")
+    person("Sarin", "Tiatragul", role = c("aut", "cre"), email = "sarin.tiatragul@anu.edu.au", comment = c(ORCID = "0000-0003-4532-7536"))
   )
 Description: Partitions genotyped captive-breeding candidates into discrete
     multi-male/multi-female housing groups (tanks, enclosures, or
     institutions) that jointly satisfy facility capacity, sex-ratio, and
     group-size constraints while minimizing intra-group genomic relatedness.
-    The search uses simulated annealing, following Kirkpatrick et al. (1983)
+    The method is described by Tiatragul and Keogh (2026)
+    <doi:10.64898/2026.12.10.773058>. The search uses simulated annealing, following Kirkpatrick et al. (1983)
     <doi:10.1126/science.220.4598.671>, as an alternative to
     threshold-filtering tools such as 'SWINGER' by Sandoval-Castillo et al.
     (2017) <doi:10.1111/1755-0998.12609>, and is designed to scale to
